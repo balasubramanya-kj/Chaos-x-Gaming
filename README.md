@@ -1,2 +1,49 @@
-# Chaos-x-Gaming
-CHAOS X is an action-packed browser gaming platform featuring racing, multiplayer battles, exciting animations, sound effects, and interactive gameplay. Built with HTML, CSS, JavaScript, and Python, it aims to deliver an immersive gaming experience across desktop and mobile devices, with online multiplayer support.
+# CHAOS X Multiplayer
+
+The standalone `CHAOS-X.html` organizes games by zone and opens each selected game in a full-screen play view; use **HOME** to return to the platform. It works offline for solo and local two-player games. Its WebGL Neon Circuit adds a 3D night race and a saved garage with four cars whose speed, handling, nitro, and engine tone differ. Procedural Web Audio, graphics quality, screen shake, and impact particles remain configurable without external assets. This WebSocket server adds private rooms, six-character room codes, quick match, synchronized opponents, room chat, a multiplayer leaderboard, and the daily CHAOS CUP.
+
+## Mobile website and installable PWA
+
+The page includes responsive touch controls, a web app manifest, launcher icons, and an offline service worker. Open the site in Android Chrome over HTTPS (or `localhost` while developing), then choose **Install app** when offered or **⋮ > Add to Home screen**. Opening the HTML directly as `file://` still supports offline games, but browser installation and service workers require a secure origin.
+
+## Android app (Java)
+
+Open [`android-app`](android-app/README.md) in Android Studio for the Java WebView app, or build the debug APK with its Gradle wrapper. When building from this project folder, Gradle automatically syncs the current website and PWA assets into the app before compiling. The app packages the game for offline play, switches to landscape during games, and handles Back by returning to HOME.
+
+## Run locally
+
+Requirements: Python 3.9 or newer.
+
+In PowerShell:
+
+```powershell
+cd C:\Users\Balasubramanya\Downloads\chaos-x-multiplayer
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe server.py
+```
+
+Then open **http://localhost:8765/**. To test on a phone connected to the same Wi-Fi or hotspot, find this computer's Wi-Fi IPv4 address with `ipconfig`, allow its origin when starting the server, then open that address on the phone:
+
+```powershell
+$ip = "COMPUTER-WIFI-IP"
+$env:CHAOS_X_ALLOWED_ORIGINS = "http://localhost:8765,http://127.0.0.1:8765,http://$($ip):8765,https://appassets.androidplatform.net"
+python .\server.py
+```
+
+On the phone, open **http://COMPUTER-WIFI-IP:8765/**, replacing the placeholder with that IPv4 address. If the PC's network profile is **Public** and Windows Firewall blocks the phone, open PowerShell as Administrator and add a rule limited to the Wi-Fi interface and local subnet:
+
+```powershell
+$pythonPath = (Get-Command python.exe).Source
+New-NetFirewallRule -DisplayName "CHAOS X local phone test (TCP 8765)" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8765 -RemoteAddress LocalSubnet -InterfaceAlias "Wi-Fi" -Profile Public -Program $pythonPath
+```
+
+Remove that temporary rule afterward with `Remove-NetFirewallRule -DisplayName "CHAOS X local phone test (TCP 8765)"` in an Administrator PowerShell. This HTTP address is for local testing; PWA installation requires HTTPS. Both players can also use the same browser on one computer via **Local Duo**; that mode needs no server.
+
+The server prefers the current `CHAOS-X.html` one directory above `server.py`, then falls back to a copy beside it. If deploying this folder by itself, put `CHAOS-X.html` beside `server.py`.
+
+## Host online
+
+Deploy `server.py`, `CHAOS-X.html`, and the included `pwa` folder to a Python host that supports WebSockets. Put the service behind HTTPS/WSS (or use the host's TLS WebSocket ingress), set its `PORT`, and set `CHAOS_X_ALLOWED_ORIGINS` to the exact browser origin, for example `https://games.example.com`. To permit Android-app WebSocket connections, include `https://appassets.androidplatform.net` in that comma-separated allowlist. In the page's multiplayer panel, set the room-server address to `wss://games.example.com/ws` if the game page is hosted elsewhere. Keep the server's `/ws` route available through the proxy.
+
+Rooms, leaderboards, and daily cup scores are held in memory; they reset when the server restarts, and the cup also rolls over at UTC midnight. Enter the cup in the multiplayer panel, then complete online races to submit scores; each entrant is ranked by their best score that day. This prototype has no accounts, database, moderation, or anti-cheat; don't treat its scores as trusted or expose it as a production service without adding those protections.
