@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "chaos-x-shell-v1";
+const CACHE_NAME = "chaos-x-shell-v2";
 const APP_SHELL = [
   "./",
   "./CHAOS-X.html",

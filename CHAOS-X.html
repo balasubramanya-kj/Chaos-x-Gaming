@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#090b10">
   <meta name="description" content="CHAOS X: seven arcade games, WebGL 3D night racing, a custom car garage, and online multiplayer.">
+  <meta property="og:title" content="CHAOS X — Enter the Chaos">
+  <meta property="og:description" content="Race, fight, and survive in the CHAOS X arcade. Play free, no download.">
+  <meta property="og:image" content="https://chaos-x-gaming.onrender.com/icons/og-logo.png">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -48,10 +52,9 @@
     }
     .brand { display: flex; align-items: center; gap: 11px; text-decoration: none; color: inherit; }
     .brand-mark {
-      display: grid; place-items: center; width: 38px; height: 38px;
-      background: var(--lime); color: #10130a; font-weight: 1000; font-size: 17px;
-      border-radius: 11px; transform: skew(-7deg);
-      box-shadow: 0 0 24px rgba(212,255,53,.22);
+      width: 42px; height: 42px; object-fit: cover;
+      border-radius: 11px; transform: skew(-4deg);
+      box-shadow: 0 0 24px rgba(212,255,53,.35), 0 0 12px rgba(255,122,26,.3);
     }
     .brand-name { font-weight: 950; letter-spacing: .11em; font-size: 17px; }
     .brand-name span { color: var(--lime); }
@@ -499,7 +502,7 @@
 <body>
   <header class="wrap">
     <a class="brand" href="#top" aria-label="CHAOS X home">
-      <span class="brand-mark">CX</span><span class="brand-name">CHAOS <span>X</span></span>
+      <img class="brand-mark" src="icons/icon-192.png" alt="CHAOS X logo" width="42" height="42"><span class="brand-name">CHAOS <span>X</span></span>
     </a>
     <nav class="site-nav" id="site-nav" aria-label="Game sections">
       <a href="#top">HOME</a><a href="#games">GAMES</a><a href="#games" data-category-filter="Racing">RACING</a><a href="#games" data-category-filter="War Zone">WAR ZONE</a><a href="#games" data-category-filter="Survival">SURVIVAL</a><a href="#games" data-category-filter="Fight Club">FIGHT CLUB</a><a href="#multiplayer">MULTIPLAYER</a><a href="#challenge">DAILY</a><a href="#leaderboard">RECORDS</a><a href="#profile">PROFILE</a>
