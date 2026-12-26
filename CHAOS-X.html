@@ -201,6 +201,8 @@
       background: rgba(5,8,12,.78); backdrop-filter: blur(3px);
     }
     .game-message[hidden] { display: none; }
+    @keyframes message-pop { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    .game-message:not([hidden]) { animation: message-pop .28s cubic-bezier(.2, 1.4, .4, 1) both; }
     .game-message h3 { margin: 0 0 8px; font-size: clamp(22px, 5vw, 38px); }
     .game-message p { margin: 0 0 18px; color: #c0c7d1; max-width: 410px; line-height: 1.5; font-size: 13px; }
     .controls {
@@ -383,7 +385,7 @@
       <button id="mobile-menu-button" class="mobile-menu-button" type="button" aria-label="Open section menu" aria-controls="site-nav" aria-expanded="false">☰</button>
       <button id="settings-open" class="sound-button settings-button" type="button" aria-label="Open game settings" aria-haspopup="dialog" aria-controls="settings-dialog">SETTINGS</button>
       <button id="install-app-button" class="sound-button install-button" type="button" hidden>INSTALL APP</button>
-      <button id="sound-toggle" class="sound-button" type="button" aria-pressed="false">♫ SOUND OFF</button>
+      <button id="sound-toggle" class="sound-button" type="button" aria-pressed="true">♫ SOUND ON</button>
       <button id="chaos-toggle" class="sound-button mode-toggle" type="button" aria-label="Toggle Chaos Mode" aria-pressed="false">CHAOS OFF</button>
       <button id="rage-toggle" class="sound-button mode-toggle" type="button" aria-label="Toggle Rage Mode" aria-pressed="false">RAGE OFF</button>
     </div>
@@ -679,7 +681,7 @@
       let currentMode = "race";
       let game = null;
       let lastFrame = 0;
-      let soundOn = false;
+      let soundOn = true;
       let audio = null;
       let masterGain = null;
       let effectsGain = null;
@@ -693,6 +695,11 @@
       let roadNoiseFilter = null;
       let ambienceSource = null;
       let ambienceGain = null;
+      let noiseBuffer = null;
+      let turboGain = null;
+      let turboFilter = null;
+      const sfxLastPlayed = {};
+      const musicState = { timer: 0, step: 0, nextTime: 0 };
       let webglRenderer = null;
       let pointer = { x: 480, y: 270 };
       let dpr = 1;
@@ -997,6 +1004,7 @@
           if (opponent && opponent.rematch && !(ownPlayer && ownPlayer.rematch) && !network.rematchSent && !network.rematchPrompted) {
             network.rematchPrompted = true;
             showToast("Opponent wants a rematch! Tap REMATCH to race again.");
+            sfx("ready");
             setOnlineStatus(`Room ${network.roomCode} · opponent wants a rematch — tap REMATCH.`, true);
           }
         } else if (messageData.type === "race_start") {
@@ -1020,6 +1028,7 @@
           line.append(name, document.createTextNode(messageData.message));
           const log = document.querySelector("#chat-log");
           log.append(line);
+          if (messageData.name !== profile.name) sfx("chat");
           log.scrollTop = log.scrollHeight;
         } else if (messageData.type === "leaderboard") {
           renderOnlineLeaderboard(Array.isArray(messageData.entries) ? messageData.entries : []);
@@ -1202,8 +1211,8 @@
           }
           return shader;
         };
-        const vertex = compileShader(gl.VERTEX_SHADER, "attribute vec3 aPosition; attribute vec3 aColor; uniform mat4 uProjection; uniform mat4 uView; varying vec3 vColor; void main(){ gl_Position = uProjection * uView * vec4(aPosition, 1.0); vColor = aColor; }");
-        const fragment = compileShader(gl.FRAGMENT_SHADER, "precision mediump float; varying vec3 vColor; void main(){ gl_FragColor = vec4(vColor, 1.0); }");
+        const vertex = compileShader(gl.VERTEX_SHADER, "attribute vec3 aPosition; attribute vec3 aColor; attribute float aAlpha; attribute float aGlow; uniform mat4 uProjection; uniform mat4 uView; varying vec3 vColor; varying float vAlpha; varying float vGlow; varying float vDepth; void main(){ vec4 viewPos = uView * vec4(aPosition, 1.0); gl_Position = uProjection * viewPos; vColor = aColor; vAlpha = aAlpha; vGlow = aGlow; vDepth = -viewPos.z; }");
+        const fragment = compileShader(gl.FRAGMENT_SHADER, "precision mediump float; varying vec3 vColor; varying float vAlpha; varying float vGlow; varying float vDepth; void main(){ float fog = smoothstep(16.0, 92.0, vDepth) * (1.0 - vGlow * 0.88); vec3 fogColor = vec3(0.045, 0.065, 0.115); gl_FragColor = vec4(mix(vColor, fogColor, fog * 0.9), vAlpha); }");
         const program = gl.createProgram();
         if (!program) throw new Error("Could not create the 3D racing renderer.");
         gl.attachShader(program, vertex);
@@ -1218,6 +1227,8 @@
           buffer,
           position: gl.getAttribLocation(program, "aPosition"),
           color: gl.getAttribLocation(program, "aColor"),
+          alpha: gl.getAttribLocation(program, "aAlpha"),
+          glow: gl.getAttribLocation(program, "aGlow"),
           projection: gl.getUniformLocation(program, "uProjection"),
           view: gl.getUniformLocation(program, "uView")
         };
@@ -1225,10 +1236,10 @@
         gl.depthFunc(gl.LEQUAL);
         fitCanvas();
       }
-      function perspective3D(aspect) {
-        const f = 1 / Math.tan(Math.PI / 6);
+      function perspective3D(aspect, fovKick = 1) {
+        const f = (1 / Math.tan(Math.PI / 6)) / fovKick;
         const near = .1;
-        const far = 150;
+        const far = 190;
         return new Float32Array([
           f / aspect, 0, 0, 0,
           0, f, 0, 0,
@@ -1236,15 +1247,21 @@
           0, 0, (2 * far * near) / (near - far), 0
         ]);
       }
-      function view3D(eye, center) {
+      function view3D(eye, center, roll = 0) {
         const normalize = vector => {
           const length = Math.hypot(vector[0], vector[1], vector[2]) || 1;
           return [vector[0] / length, vector[1] / length, vector[2] / length];
         };
         const dot = (left, right) => left[0] * right[0] + left[1] * right[1] + left[2] * right[2];
         const z = normalize([eye[0] - center[0], eye[1] - center[1], eye[2] - center[2]]);
-        const x = normalize([z[2], 0, -z[0]]);
-        const y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+        let x = normalize([z[2], 0, -z[0]]);
+        let y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+        if (roll) {
+          const cos = Math.cos(roll), sin = Math.sin(roll);
+          const rolledX = [x[0] * cos + y[0] * sin, x[1] * cos + y[1] * sin, x[2] * cos + y[2] * sin];
+          y = [y[0] * cos - x[0] * sin, y[1] * cos - x[1] * sin, y[2] * cos - x[2] * sin];
+          x = rolledX;
+        }
         return new Float32Array([
           x[0], y[0], z[0], 0,
           x[1], y[1], z[1], 0,
@@ -1252,45 +1269,174 @@
           -dot(x, eye), -dot(y, eye), -dot(z, eye), 1
         ]);
       }
-      function addBox3D(vertices, x, y, z, width, height, depth, color) {
-        const rgb = [1, 3, 5].map(index => parseInt(color.slice(index, index + 2), 16) / 255);
-        const x0 = x - width / 2, x1 = x + width / 2;
-        const y0 = y - height / 2, y1 = y + height / 2;
-        const z0 = z - depth / 2, z1 = z + depth / 2;
-        const faces = [
-          [[x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0]],
-          [[x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1]],
-          [[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]],
-          [[x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0]],
-          [[x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0]],
-          [[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1]]
-        ];
+      const rgbCache3D = {};
+      function rgb3D(color) {
+        if (!rgbCache3D[color]) rgbCache3D[color] = [1, 3, 5].map(index => parseInt(color.slice(index, index + 2), 16) / 255);
+        return rgbCache3D[color];
+      }
+      function pushBoxFaces3D(vertices, corners, rgb, alpha, glow) {
+        const faces = [[4,0,3,7],[1,5,6,2],[5,4,7,6],[0,1,2,3],[3,2,6,7],[4,5,1,0]];
         const shades = [.68, .72, .9, .6, 1, .5];
         faces.forEach((face, faceIndex) => {
+          const shade = glow ? 1 : shades[faceIndex];
           for (const index of [0, 1, 2, 0, 2, 3]) {
-            vertices.push(...face[index], ...rgb.map(channel => Math.min(1, channel * shades[faceIndex])));
+            const corner = corners[face[index]];
+            vertices.push(corner[0], corner[1], corner[2],
+              Math.min(1, rgb[0] * shade), Math.min(1, rgb[1] * shade), Math.min(1, rgb[2] * shade), alpha, glow);
           }
         });
       }
-      function draw3DCar(vertices, x, z, color, scale = 1) {
-        addBox3D(vertices, x, .48 * scale, z, 1.42 * scale, .52 * scale, 2.65 * scale, color);
-        addBox3D(vertices, x, .88 * scale, z + .08 * scale, .96 * scale, .42 * scale, 1.3 * scale, "#203747");
-        addBox3D(vertices, x, .69 * scale, z - .13 * scale, .88 * scale, .12 * scale, 1.12 * scale, color);
-        for (const wheelX of [-.76, .76]) {
-          for (const wheelZ of [-.82, .85]) addBox3D(vertices, x + wheelX * scale, .26 * scale, z + wheelZ * scale, .25 * scale, .42 * scale, .62 * scale, "#080b10");
+      function addBox3D(vertices, x, y, z, width, height, depth, color, alpha = 1, glow = 0) {
+        const x0 = x - width / 2, x1 = x + width / 2;
+        const y0 = y - height / 2, y1 = y + height / 2;
+        const z0 = z - depth / 2, z1 = z + depth / 2;
+        pushBoxFaces3D(vertices, [
+          [x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],
+          [x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]
+        ], rgb3D(color), alpha, glow);
+      }
+      function addRotatedBox3D(vertices, x, y, z, width, height, depth, color, alpha, glow, rotX, rotY, rotZ) {
+        const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+        const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+        const cosZ = Math.cos(rotZ), sinZ = Math.sin(rotZ);
+        const corners = [];
+        for (const [lx, ly, lz] of [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]]) {
+          let px = lx * width / 2, py = ly * height / 2, pz = lz * depth / 2;
+          // yaw (Y), then pitch (X), then roll (Z)
+          let tx = px * cosY + pz * sinY, tz = -px * sinY + pz * cosY; px = tx; pz = tz;
+          let ty = py * cosX - pz * sinX; tz = py * sinX + pz * cosX; py = ty; pz = tz;
+          tx = px * cosZ - py * sinZ; ty = px * sinZ + py * cosZ; px = tx; py = ty;
+          corners.push([x + px, y + py, z + pz]);
         }
-        addBox3D(vertices, x - .43 * scale, .51 * scale, z - 1.32 * scale, .24 * scale, .12 * scale, .08 * scale, "#fff1af");
-        addBox3D(vertices, x + .43 * scale, .51 * scale, z - 1.32 * scale, .24 * scale, .12 * scale, .08 * scale, "#fff1af");
-        addBox3D(vertices, x - .43 * scale, .5 * scale, z + 1.34 * scale, .24 * scale, .12 * scale, .08 * scale, "#ff3b53");
-        addBox3D(vertices, x + .43 * scale, .5 * scale, z + 1.34 * scale, .24 * scale, .12 * scale, .08 * scale, "#ff3b53");
+        pushBoxFaces3D(vertices, corners, rgb3D(color), alpha, glow);
+      }
+      function draw3DCar(vertices, glowVertices, x, z, color, scale = 1, anim = {}) {
+        const bounce = anim.bounce || 0, roll = anim.roll || 0, pitch = anim.pitch || 0;
+        const centerY = .5 * scale + bounce;
+        const cosP = Math.cos(pitch), sinP = Math.sin(pitch), cosR = Math.cos(roll), sinR = Math.sin(roll);
+        const part = (lx, ly, lz, w, h, d, partColor, alpha = 1, glow = 0, target = vertices, extraRotY = 0, extraRotX = 0) => {
+          const ox = lx * scale;
+          let oy = ly * scale, oz = lz * scale;
+          const y1 = oy * cosP - oz * sinP, z1 = oy * sinP + oz * cosP;
+          const x2 = ox * cosR - y1 * sinR, y2 = ox * sinR + y1 * cosR;
+          addRotatedBox3D(target, x + x2, centerY + y2, z + z1, w * scale, h * scale, d * scale, partColor, alpha, glow, pitch + extraRotX, extraRotY, roll);
+        };
+        part(0, -.02, 0, 1.42, .52, 2.65, color);
+        part(0, .38, .08, .96, .42, 1.3, "#203747");
+        part(0, .19, -.13, .88, .12, 1.12, color);
+        part(0, .3, 1.18, 1.3, .08, .34, "#10151f"); // rear spoiler
+        part(-.5, .14, 1.2, .1, .24, .1, "#10151f");
+        part(.5, .14, 1.2, .1, .24, .1, "#10151f");
+        const steer = anim.steer || 0, spin = anim.wheelSpin || 0;
+        for (const wheelX of [-.76, .76]) {
+          for (const wheelZ of [-.82, .85]) {
+            const wheelSteer = wheelZ < 0 ? steer : steer * .25;
+            part(wheelX, -.24, wheelZ, .25, .42, .62, "#080b10", 1, 0, vertices, wheelSteer);
+            part(wheelX, -.24, wheelZ, .27, .09, .5, "#9fb6c9", 1, 0, vertices, wheelSteer, spin);
+            part(wheelX, -.24, wheelZ, .28, .14, .14, "#d7e6f2", 1, 0, vertices, wheelSteer);
+          }
+        }
+        part(-.43, .01, -1.32, .24, .12, .08, "#fff1af");
+        part(.43, .01, -1.32, .24, .12, .08, "#fff1af");
+        const brakeColor = anim.brake ? "#ff1744" : "#ff3b53";
+        part(-.43, 0, 1.34, .26, anim.brake ? .17 : .12, .08, brakeColor);
+        part(.43, 0, 1.34, .26, anim.brake ? .17 : .12, .08, brakeColor);
+        if (anim.brake && glowVertices) {
+          part(-.43, 0, 1.42, .42, .3, .1, "#ff1744", .5, 1, glowVertices);
+          part(.43, 0, 1.42, .42, .3, .1, "#ff1744", .5, 1, glowVertices);
+        }
+        if (anim.headlights && glowVertices) {
+          part(-.43, .01, -1.42, .4, .26, .1, "#fff1af", .55, 1, glowVertices);
+          part(.43, .01, -1.42, .4, .26, .1, "#fff1af", .55, 1, glowVertices);
+        }
       }
       function drawRace3D() {
         if (!webglRenderer || !game) return;
-        const { gl, program, buffer, position, color, projection, view } = webglRenderer;
+        const { gl, program, buffer, position, color, alpha, glow, projection, view } = webglRenderer;
         const aspect = canvas3d.width / Math.max(1, canvas3d.height);
         const car = cars[game.carId];
+        const preset = graphicsPresets[settings.graphicsQuality];
         const playerX = (game.laneVisual - 1) * 2.6;
-        const scene = [];
+        const now = performance.now() / 1000;
+        const dt = clamp(now - (game.last3DAt || now), 0, .05);
+        game.last3DAt = now;
+        const t = game.elapsed;
+        const running = game.running;
+        // --- smoothed animation state (no snapping) ---
+        const rawLaneVel = dt > 0 ? (game.laneVisual - (game.prevLaneVisual === undefined ? game.laneVisual : game.prevLaneVisual)) / dt : 0;
+        game.prevLaneVisual = game.laneVisual;
+        game.laneVel = (game.laneVel || 0) + (clamp(rawLaneVel, -4, 4) - (game.laneVel || 0)) * Math.min(1, dt * 9);
+        const laneVel = game.laneVel;
+        const ease = (current, target, rate) => current + (target - current) * Math.min(1, dt * rate);
+        game.carRoll = ease(game.carRoll || 0, clamp(laneVel * .13, -.24, .24), 7);
+        game.carPitch = ease(game.carPitch || 0, game.explosion > 0 ? -.15 : game.isBoosting && running ? .08 : running && game.speed > .95 ? .028 : 0, 5);
+        game.fovKick = ease(game.fovKick || 1, game.isBoosting && running ? 1.2 : 1, 3.4);
+        game.camX = ease(game.camX === undefined ? playerX * .28 : game.camX, playerX * .28, 3.4);
+        game.camLookX = ease(game.camLookX === undefined ? playerX * .08 : game.camLookX, playerX * .08, 4.2);
+        game.camRoll = ease(game.camRoll || 0, clamp(-laneVel * .034, -.07, .07), 5);
+        if (running) game.wheelSpin = (game.wheelSpin || 0) + game.speed * 10.5 * dt;
+        const bounce = running ? Math.sin(t * 16) * .013 * game.speed + Math.sin(t * 6.3) * .008 : 0;
+        // --- 3D particles (smoke / streaks / rain / explosion) ---
+        if (!game.particles3D) game.particles3D = [];
+        const particles3D = game.particles3D;
+        const spawn3D = particle => { if (particles3D.length < preset.particleLimit) particles3D.push(particle); };
+        if (settings.particles && running) {
+          if (Math.abs(laneVel) > .75 && game.speed > 1) {
+            game.smokeAcc = (game.smokeAcc || 0) + dt * 34;
+            while (game.smokeAcc >= 1) {
+              game.smokeAcc -= 1;
+              spawn3D({ x: playerX + rand(-.85, .85), y: .22, z: 3.5, vx: -laneVel * .7 + rand(-.3, .3), vy: rand(.4, 1), vz: rand(1.6, 2.8), life: .75, maxLife: .75, size: .34, grow: true, color: "#aebfd2", alpha: .3, additive: false, grav: .4 });
+            }
+          }
+          if (game.isBoosting || game.speed > 1.45) {
+            game.streakAcc = (game.streakAcc || 0) + dt * (game.isBoosting ? 52 : 22);
+            while (game.streakAcc >= 1) {
+              game.streakAcc -= 1;
+              const side = Math.random() < .5 ? -1 : 1;
+              spawn3D({ x: playerX + side * rand(2.6, 6.5), y: rand(.25, 2.6), z: rand(-34, 2), vx: 0, vy: 0, vz: rand(26, 40), life: .8, maxLife: .8, size: .045, depth: rand(1.8, 3.2), color: Math.random() < .6 ? "#8beaff" : "#ffffff", alpha: .55, additive: true, grav: 0 });
+            }
+          }
+          if (preset.glow > 0) {
+            game.rainAcc = (game.rainAcc || 0) + dt * preset.glow * 1.5;
+            while (game.rainAcc >= 1) {
+              game.rainAcc -= 1;
+              spawn3D({ x: playerX + rand(-7, 7), y: rand(3.5, 6), z: rand(-26, 4), vx: -.6, vy: rand(-8, -6), vz: game.speed * 5, life: .75, maxLife: .75, size: .03, depth: .55, color: "#bfe6ff", alpha: .4, additive: true, grav: 0 });
+            }
+          }
+        }
+        if (settings.particles && game.explosion > 0 && !game.explosionBurstDone) {
+          game.explosionBurstDone = true;
+          const burstColors = ["#fff1a6", "#ffb13b", "#ff6238", "#ff3b53"];
+          for (let i = 0; i < Math.min(30, preset.particles + 8); i++) {
+            const angle = rand(0, Math.PI * 2), lift = rand(-.4, 1.1), speed = rand(2.5, 7);
+            spawn3D({ x: playerX, y: .7, z: 2.2, vx: Math.cos(angle) * speed, vy: lift * speed * .8, vz: Math.sin(angle) * speed, life: rand(.4, .85), maxLife: .85, size: rand(.1, .24), color: burstColors[i % burstColors.length], alpha: .9, additive: true, grav: -6 });
+          }
+        }
+        if (game.explosion <= 0) game.explosionBurstDone = false;
+        for (let i = particles3D.length - 1; i >= 0; i--) {
+          const particle = particles3D[i];
+          particle.x += particle.vx * dt; particle.y += particle.vy * dt; particle.z += particle.vz * dt;
+          particle.vy += (particle.grav || 0) * dt;
+          particle.life -= dt;
+          if (particle.life <= 0 || particle.z > 12) particles3D.splice(i, 1);
+        }
+        // --- scene ---
+        const scene = [], glowScene = [], alphaScene = [];
+        const hash = n => { const value = Math.sin(n * 127.1) * 43758.5453; return value - Math.floor(value); };
+        // stars + moon (glow pass, fog-resistant)
+        const starCount = preset.glow * 6;
+        for (let i = 0; i < starCount; i++) {
+          const twinkle = .45 + .55 * (.5 + .5 * Math.sin(t * 2.2 + i * 1.7));
+          addBox3D(glowScene, -62 + hash(i) * 124, 11 + hash(i + 500) * 30, -94, .14 + hash(i + 900) * .2, .14 + hash(i + 900) * .2, .1, i % 5 ? "#dfeaff" : "#ffe9b8", twinkle, 1);
+        }
+        if (preset.glow > 0) {
+          addBox3D(glowScene, -19, 17, -95, 15, 15, .1, "#8fb8ff", .05, 1);
+          addBox3D(glowScene, -19, 17, -94.5, 10.5, 10.5, .1, "#bcd6ff", .09, 1);
+          for (let gx = -4; gx <= 4; gx++) for (let gy = -4; gy <= 4; gy++) {
+            if (gx * gx + gy * gy > 16) continue;
+            addBox3D(glowScene, -19 + gx * .92, 17 + gy * .92, -94, .9, .9, .1, "#f6f0d8", .95, 1);
+          }
+        }
         addBox3D(scene, 0, -.18, -40, 10.6, .3, 102, "#1b202c");
         addBox3D(scene, -8.5, -.24, -40, 6, .18, 102, "#0b1420");
         addBox3D(scene, 8.5, -.24, -40, 6, .18, 102, "#0b1420");
@@ -1310,40 +1456,106 @@
             const x = side * 6.35;
             addBox3D(scene, x, 1.65, z, .11, 3.3, .11, "#495468");
             addBox3D(scene, x, 3.35, z, .42, .12, .5, lampColor);
+            addBox3D(glowScene, x, 3.35, z, .8, .34, .9, lampColor, .3, 1);
+            // wet-road light streak under each lamp
+            addBox3D(glowScene, side * 4.85, .02, z + 2.4, .34, .03, 5.2, lampColor, .15, 1);
             const buildingHeight = 2 + ((index * 7 + (side > 0 ? 3 : 0)) % 6);
-            addBox3D(scene, side * (8.7 + (index % 3) * .7), buildingHeight / 2, z - 5, 2.5, buildingHeight, 3.5, index % 2 ? "#111a29" : "#151626");
+            const buildingX = side * (8.7 + (index % 3) * .7);
+            const buildingZ = z - 5;
+            addBox3D(scene, buildingX, buildingHeight / 2, buildingZ, 2.5, buildingHeight, 3.5, index % 2 ? "#111a29" : "#151626");
+            if (settings.graphicsQuality !== "low") {
+              const rows = Math.min(6, Math.floor(buildingHeight));
+              for (let row = 0; row < rows; row++) for (let col = 0; col < 3; col++) {
+                const lit = hash(index * 31 + row * 7 + col * 3 + (side > 0 ? 100 : 0));
+                if (lit > (settings.graphicsQuality === "high" ? .55 : .35)) continue;
+                addBox3D(glowScene, buildingX - side * 1.28, .65 + row * .82, buildingZ - 1.15 + col * 1.15, .07, .34, .5, lit < .2 ? "#ffd98a" : "#9fe4ff", .9, 1);
+              }
+            }
           }
         }
         for (const obstacle of game.obstacles) {
           const z = -72 + obstacle.z * 91;
           if (z < -96 || z > 8) continue;
-          const x = (obstacle.lane - 1) * 2.6;
+          const sway = Math.sin(t * 1.7 + obstacle.z * 22) * .07;
+          const x = (obstacle.lane - 1) * 2.6 + sway;
           if (obstacle.kind === "block") {
             addBox3D(scene, x, .45, z, 2, .9, .75, "#f26b48");
             addBox3D(scene, x, .47, z - .4, 1.5, .46, .08, "#f4d064");
-          } else draw3DCar(scene, x, z, obstacle.color || "#63c7ed", .78);
+            addBox3D(glowScene, x, .47, z + .42, 1.6, .2, .06, "#ffb13b", .35 + .2 * Math.sin(t * 6 + obstacle.z * 30), 1);
+          } else {
+            const braking = z > -10 && z < 1.6 && Math.abs(obstacle.lane - game.lane) < .55;
+            draw3DCar(scene, glowScene, x, z, obstacle.color || "#63c7ed", .78, {
+              bounce: Math.sin(t * 9 + obstacle.z * 26) * .014,
+              roll: Math.cos(t * 1.7 + obstacle.z * 22) * .02,
+              steer: Math.sin(t * 1.7 + obstacle.z * 22) * .06,
+              wheelSpin: t * 8 + obstacle.z * 24,
+              brake: braking
+            });
+          }
         }
         if (game.explosion > 0) {
-          addBox3D(scene, playerX, .55, 2.1, 2.4, .14, 2.5, "#ff7043");
-          addBox3D(scene, playerX, 1.08, 2.1, 1.55, .12, 1.7, "#ffc45a");
+          const burst = 1 - game.explosion / .42;
+          addBox3D(glowScene, playerX, .6, 2.2, 1.6 + burst * 2.2, .5 + burst, 1.8 + burst * 2, "#ff7043", .55 * (1 - burst), 1);
+          addBox3D(glowScene, playerX, 1.05, 2.2, 1 + burst * 1.4, .4 + burst * .7, 1.2 + burst * 1.4, "#ffc45a", .6 * (1 - burst), 1);
         }
-        if (game.isBoosting) addBox3D(scene, playerX, .42, 3.75, .88, .2, .55, "#42dfff");
-        draw3DCar(scene, playerX, 2.2, car.color, 1);
-        const vertices = new Float32Array(scene);
+        // neon underglow + headlight pools + taillight wet streak
+        const pulse = .3 + .09 * Math.sin(t * 6);
+        addBox3D(glowScene, playerX, .04, 2.2, 2.3, .05, 3.6, car.color, pulse, 1);
+        addBox3D(glowScene, playerX, .05, 2.2, 1.7, .05, 3, car.color, pulse + .14, 1);
+        addBox3D(glowScene, playerX - .43, .03, -.6, .72, .04, 3.4, "#fff1af", .17, 1);
+        addBox3D(glowScene, playerX + .43, .03, -.6, .72, .04, 3.4, "#fff1af", .17, 1);
+        addBox3D(glowScene, playerX, .025, 5.1, .9, .03, 3, "#ff3b53", .2, 1);
+        if (game.isBoosting && running) {
+          const flicker = .78 + .3 * Math.sin(t * 43) + rand(-.1, .1);
+          addBox3D(glowScene, playerX, .42, 3.72 + .55 * flicker, .95, .34, 1.5 * flicker, "#2563eb", .5, 1);
+          addBox3D(glowScene, playerX, .42, 3.66 + .42 * flicker, .62, .24, 1.15 * flicker, "#42dfff", .72, 1);
+          addBox3D(glowScene, playerX, .42, 3.6 + .3 * flicker, .34, .15, .8 * flicker, "#e0fbff", .92, 1);
+        }
+        draw3DCar(scene, glowScene, playerX, 2.2, car.color, 1, {
+          bounce, roll: game.carRoll, pitch: game.carPitch,
+          steer: clamp(laneVel * .16, -.42, .42), wheelSpin: game.wheelSpin || 0, headlights: true
+        });
+        if (settings.particles) {
+          for (const particle of particles3D) {
+            const lifeRatio = clamp(particle.life / particle.maxLife, 0, 1);
+            const size = particle.size * (particle.grow ? 1 + (1 - lifeRatio) * 1.7 : 1);
+            addBox3D(particle.additive ? glowScene : alphaScene, particle.x, particle.y, particle.z,
+              size, size, particle.depth || size, particle.color, particle.alpha * lifeRatio, particle.additive ? 1 : 0);
+          }
+        }
+        // --- render passes: opaque -> alpha (smoke) -> additive glow ---
         gl.viewport(0, 0, canvas3d.width, canvas3d.height);
-        gl.clearColor(.035 + game.flash * .38, .055, .09, 1);
+        gl.clearColor(.04 + game.flash * .38, .06, .105, 1);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         gl.useProgram(program);
         gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-        gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.DYNAMIC_DRAW);
-        gl.enableVertexAttribArray(position);
-        gl.vertexAttribPointer(position, 3, gl.FLOAT, false, 24, 0);
-        gl.enableVertexAttribArray(color);
-        gl.vertexAttribPointer(color, 3, gl.FLOAT, false, 24, 12);
-        gl.uniformMatrix4fv(projection, false, perspective3D(aspect));
+        gl.uniformMatrix4fv(projection, false, perspective3D(aspect, game.fovKick));
         const shake = settings.screenShake && game.shake > 0 ? rand(-.22, .22) * game.shake : 0;
-        gl.uniformMatrix4fv(view, false, view3D([playerX * .28 + shake, 4.1, 9.2], [playerX * .08 + shake * .5, .1, -12]));
-        gl.drawArrays(gl.TRIANGLES, 0, vertices.length / 6);
+        gl.uniformMatrix4fv(view, false, view3D([game.camX + shake, 4.1 + bounce * 2.2, 9.2], [game.camLookX + shake * .5, .1, -12], game.camRoll));
+        const drawPass = vertices => {
+          if (!vertices.length) return;
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(vertices), gl.DYNAMIC_DRAW);
+          gl.enableVertexAttribArray(position);
+          gl.vertexAttribPointer(position, 3, gl.FLOAT, false, 32, 0);
+          gl.enableVertexAttribArray(color);
+          gl.vertexAttribPointer(color, 3, gl.FLOAT, false, 32, 12);
+          gl.enableVertexAttribArray(alpha);
+          gl.vertexAttribPointer(alpha, 1, gl.FLOAT, false, 32, 24);
+          gl.enableVertexAttribArray(glow);
+          gl.vertexAttribPointer(glow, 1, gl.FLOAT, false, 32, 28);
+          gl.drawArrays(gl.TRIANGLES, 0, vertices.length / 8);
+        };
+        gl.disable(gl.BLEND);
+        gl.depthMask(true);
+        drawPass(scene);
+        gl.enable(gl.BLEND);
+        gl.depthMask(false);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        drawPass(alphaScene);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+        drawPass(glowScene);
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
       }
 
       function applyAudioSettings() {
@@ -1384,6 +1596,7 @@
           engineHarmonic.start();
 
           const buffer = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate);
+          noiseBuffer = buffer;
           const samples = buffer.getChannelData(0);
           for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
           ambienceSource = audio.createBufferSource();
@@ -1406,6 +1619,17 @@
           roadNoiseGain.gain.value = 0;
           roadNoiseSource.connect(roadNoiseFilter).connect(roadNoiseGain).connect(effectsGain);
           roadNoiseSource.start();
+          const turboSource = audio.createBufferSource();
+          turboSource.buffer = buffer;
+          turboSource.loop = true;
+          turboFilter = audio.createBiquadFilter();
+          turboFilter.type = "bandpass";
+          turboFilter.frequency.value = 1600;
+          turboFilter.Q.value = 7;
+          turboGain = audio.createGain();
+          turboGain.gain.value = 0;
+          turboSource.connect(turboFilter).connect(turboGain).connect(effectsGain);
+          turboSource.start();
           for (const frequency of [55, 82.41, 110]) {
             const pad = audio.createOscillator();
             const padGain = audio.createGain();
@@ -1416,6 +1640,7 @@
             pad.start();
           }
           applyAudioSettings();
+          startMusic();
         }
         if (audio.state === "suspended") {
           audio.resume().catch(error => {
@@ -1448,6 +1673,10 @@
         engineGain.gain.setTargetAtTime(game && game.running && vehicleMode ? .048 : 0, now, .08);
         roadNoiseFilter.frequency.setTargetAtTime(240 + speed * 900, now, .12);
         roadNoiseGain.gain.setTargetAtTime(game && game.running && vehicleMode ? .006 + speed * .018 : 0, now, .15);
+        if (turboGain) {
+          turboFilter.frequency.setTargetAtTime(900 + speed * 750 + (boosting ? 650 : 0), now, .09);
+          turboGain.gain.setTargetAtTime(game && game.running && vehicleMode && boosting ? .026 : 0, now, .07);
+        }
       }
       function sound(frequency, duration, type = "sawtooth") {
         if (!soundOn) return;
@@ -1461,6 +1690,128 @@
         oscillator.connect(gain).connect(effectsGain);
         oscillator.start();
         oscillator.stop(audio.currentTime + duration);
+      }
+      // --- Synthesized SFX (no audio files) ---
+      function toneAt(destination, start, frequency, endFrequency, duration, type, level) {
+        const oscillator = audio.createOscillator();
+        const gain = audio.createGain();
+        oscillator.type = type;
+        oscillator.frequency.setValueAtTime(Math.max(20, frequency), start);
+        if (endFrequency && endFrequency !== frequency) oscillator.frequency.exponentialRampToValueAtTime(Math.max(20, endFrequency), start + duration);
+        gain.gain.setValueAtTime(.0001, start);
+        gain.gain.exponentialRampToValueAtTime(level, start + .012);
+        gain.gain.exponentialRampToValueAtTime(.0001, start + duration);
+        oscillator.connect(gain).connect(destination);
+        oscillator.start(start);
+        oscillator.stop(start + duration + .03);
+      }
+      function noiseAt(destination, start, duration, level, filterType, frequency, endFrequency, q = .8) {
+        const source = audio.createBufferSource();
+        source.buffer = noiseBuffer;
+        source.loop = true;
+        const filter = audio.createBiquadFilter();
+        filter.type = filterType;
+        filter.Q.value = q;
+        filter.frequency.setValueAtTime(frequency, start);
+        if (endFrequency && endFrequency !== frequency) filter.frequency.exponentialRampToValueAtTime(Math.max(30, endFrequency), start + duration);
+        const gain = audio.createGain();
+        gain.gain.setValueAtTime(.0001, start);
+        gain.gain.exponentialRampToValueAtTime(level, start + .015);
+        gain.gain.exponentialRampToValueAtTime(.0001, start + duration);
+        source.connect(filter).connect(gain).connect(destination);
+        source.start(start, Math.random() * 1.4);
+        source.stop(start + duration + .03);
+      }
+      const sfxThrottle = { shoot: .07, hit: .12, kill: .1, nearMiss: .35, crash: .25, click: .04, chat: .3 };
+      function sfx(name) {
+        if (!soundOn) return;
+        try { ensureAudio(); } catch (error) { return; }
+        const now = audio.currentTime;
+        const minGap = sfxThrottle[name] || 0;
+        if (minGap && sfxLastPlayed[name] && now - sfxLastPlayed[name] < minGap) return;
+        sfxLastPlayed[name] = now;
+        const fx = effectsGain;
+        if (name === "click") toneAt(fx, now, 720, 480, .06, "square", .028);
+        else if (name === "ready") { toneAt(fx, now, 540, 540, .09, "sine", .06); toneAt(fx, now + .1, 810, 810, .14, "sine", .06); }
+        else if (name === "chat") toneAt(fx, now, 880, 1180, .09, "sine", .035);
+        else if (name === "go") {
+          toneAt(fx, now, 85, 330, .38, "sawtooth", .07);
+          toneAt(fx, now + .05, 170, 660, .33, "triangle", .035);
+          toneAt(fx, now + .2, 880, 880, .22, "square", .045);
+        } else if (name === "crash") {
+          noiseAt(fx, now, .38, .22, "lowpass", 950, 140);
+          toneAt(fx, now, 95, 38, .34, "sine", .2);
+          noiseAt(fx, now, .1, .08, "highpass", 1800, 900);
+        } else if (name === "nitro") {
+          noiseAt(fx, now, .5, .11, "bandpass", 420, 2600, 1.6);
+          toneAt(fx, now, 220, 880, .42, "sawtooth", .022);
+        } else if (name === "nearMiss") noiseAt(fx, now, .2, .075, "bandpass", 1500, 520, 2.2);
+        else if (name === "coin") { toneAt(fx, now, 988, 988, .09, "sine", .055); toneAt(fx, now + .085, 1319, 1319, .2, "sine", .055); }
+        else if (name === "shoot") {
+          const base = currentMode === "tank" ? 300 : currentMode === "commando" ? 620 : 820;
+          toneAt(fx, now, base, base * .28, .08, "square", .045);
+          noiseAt(fx, now, .05, .05, "highpass", 1400, 700);
+          if (currentMode === "tank") toneAt(fx, now, 110, 45, .22, "sine", .14);
+        } else if (name === "kill") {
+          toneAt(fx, now, 520, 130, .16, "triangle", .07);
+          noiseAt(fx, now, .16, .07, "lowpass", 900, 220);
+        } else if (name === "explosion") {
+          noiseAt(fx, now, .85, .26, "lowpass", 1300, 55);
+          toneAt(fx, now, 130, 30, .75, "sine", .22);
+        } else if (name === "hit") {
+          toneAt(fx, now, 170, 70, .13, "sine", .13);
+          noiseAt(fx, now, .09, .06, "lowpass", 700, 200);
+        } else if (name === "trick") toneAt(fx, now, 420, 1260, .32, "sine", .06);
+        else if (name === "jump") toneAt(fx, now, 300, 720, .18, "triangle", .05);
+        else if (name === "win") [523, 659, 784, 1047].forEach((note, index) => toneAt(fx, now + index * .11, note, note, .3, "triangle", .065));
+        else if (name === "lose") [392, 330, 262, 196].forEach((note, index) => toneAt(fx, now + index * .16, note, note * .97, .34, "sawtooth", .04));
+      }
+      // --- Synthwave music loop (original progression, lookahead scheduler) ---
+      function musicIntensity() {
+        if (!game || !game.running) return 0;
+        const boosting = currentMode === "duo" ? game.players.some(player => player.isBoosting) : game.isBoosting;
+        return boosting ? 2 : 1;
+      }
+      function scheduleMusicStep(step, when) {
+        const intensity = musicIntensity();
+        const bar = Math.floor(step / 16) % 4;
+        const beat = step % 16;
+        const roots = [55, 43.65, 65.41, 49]; // A1 F1 C2 G1
+        const chords = [[0, 3, 7, 12], [0, 4, 7, 12], [0, 4, 7, 12], [0, 4, 7, 12]];
+        const root = roots[bar];
+        const semi = n => root * Math.pow(2, n / 12);
+        if ([0, 3, 6, 8, 11, 14].includes(beat) && (intensity > 0 || beat % 8 === 0)) {
+          toneAt(musicGain, when, root * 2, root * 2, .16, "sawtooth", intensity ? .085 : .05);
+          toneAt(musicGain, when, root, root, .16, "triangle", .07);
+        }
+        const arpPattern = [0, 1, 2, 3, 2, 1, 3, 2];
+        if (intensity > 0 || beat % 4 === 0) {
+          const note = chords[bar][arpPattern[Math.floor(beat / 2) % 8]] + 24;
+          if (intensity === 2 || beat % 2 === 0) toneAt(musicGain, when, semi(note), semi(note), .13, "square", intensity === 2 ? .028 : .02);
+        }
+        if (intensity === 2 && beat % 2 === 1) {
+          const note = chords[bar][(beat + bar) % 4] + 36;
+          toneAt(musicGain, when, semi(note), semi(note), .09, "sine", .022);
+        }
+        if (intensity > 0 && beat % 4 === 0) toneAt(musicGain, when, 125, 42, .16, "sine", .16);
+        if (intensity > 0 && (beat === 4 || beat === 12)) noiseAt(musicGain, when, .11, .045, "bandpass", 1900, 1200, 1);
+        if (intensity > 0 && beat % 4 === 2) noiseAt(musicGain, when, .045, .025, "highpass", 6500, 6500);
+        if (intensity === 0 && beat === 0) chords[bar].forEach(offset => toneAt(musicGain, when, semi(offset + 12), semi(offset + 12), 1.9, "triangle", .016));
+      }
+      function startMusic() {
+        if (!audio || musicState.timer) return;
+        musicState.step = 0;
+        musicState.nextTime = audio.currentTime + .08;
+        const stepDuration = 60 / 112 / 4;
+        musicState.timer = window.setInterval(() => {
+          if (!audio) return;
+          if (!soundOn) { musicState.nextTime = audio.currentTime + .1; return; }
+          while (musicState.nextTime < audio.currentTime + .28) {
+            scheduleMusicStep(musicState.step, musicState.nextTime);
+            musicState.step = (musicState.step + 1) % 64;
+            musicState.nextTime += stepDuration;
+          }
+        }, 100);
       }
       function updateSettingsUI() {
         for (const [key, id] of [["masterVolume", "master-volume"], ["effectsVolume", "effects-volume"], ["musicVolume", "music-volume"]]) {
@@ -1519,8 +1870,11 @@
         event.currentTarget.textContent = soundOn ? "♫ SOUND ON" : "♫ SOUND OFF";
         event.currentTarget.setAttribute("aria-pressed", String(soundOn));
         applyAudioSettings();
-        if (soundOn) sound(520, .08, "sine");
+        if (soundOn) { startMusic(); sfx("ready"); }
       });
+      const unlockAudio = () => { if (!soundOn) return; try { ensureAudio(); startMusic(); } catch (error) { console.error("Could not start CHAOS X audio.", error); } };
+      window.addEventListener("pointerdown", unlockAudio, { once: true });
+      window.addEventListener("keydown", unlockAudio, { once: true });
       document.querySelector("#profile-name").addEventListener("change", event => {
         profile.name = event.currentTarget.value.trim().slice(0, 18) || "Racer";
         saveProfile();
@@ -1542,9 +1896,9 @@
         saveProfile();
         renderProfile();
         showToast("DAILY LOGIN DROP: +50 COINS 🎁");
-        sound(620, .12, "triangle");
+        sfx("coin");
       });
-      document.querySelector("#daily-play").addEventListener("click", () => start(getDailyMode()));
+      document.querySelector("#daily-play").addEventListener("click", () => { sfx("click"); start(getDailyMode()); });
       document.querySelector("#difficulty").addEventListener("change", event => {
         if (!game || game.running || game.over || game.elapsed > 0) return;
         const settings = difficultySettings[event.currentTarget.value];
@@ -1594,7 +1948,7 @@
           card.hidden = category !== "all" && card.dataset.category !== category;
         });
       }));
-      document.querySelector("#local-duel-launch").addEventListener("click", () => start("duo"));
+      document.querySelector("#local-duel-launch").addEventListener("click", () => { sfx("click"); start("duo"); });
       document.querySelector("#host-room").addEventListener("click", () => connectAndSend({ type: "create_room", name: profile.name }));
       document.querySelector("#quick-match").addEventListener("click", () => connectAndSend({ type: "quick_match", name: profile.name }));
       document.querySelector("#tournament-toggle").addEventListener("click", () => {
@@ -1622,12 +1976,14 @@
         if (network.hasRaced) {
           if (sendNetwork({ type: "rematch" })) {
             network.rematchSent = true;
+            sfx("ready");
             readyButton.disabled = true;
             readyButton.textContent = "WAITING FOR OPPONENT…";
           }
           return;
         }
         if (sendNetwork({ type: "ready" })) {
+          sfx("ready");
           readyButton.disabled = true;
           readyButton.textContent = "WAITING FOR OPPONENT";
         }
@@ -1797,7 +2153,7 @@
         document.querySelector("#difficulty").disabled = true;
         lastFrame = performance.now();
         document.querySelector("#pause-button").textContent = "Ⅱ PAUSE";
-        sound(390, .12, "triangle");
+        sfx("go");
       }
       function recordGameResult(won) {
         const score = Math.floor(game.score);
@@ -1832,7 +2188,7 @@
         if (currentMode === "online") sendNetwork({ type: "race_finished", score: Math.floor(game.score) });
         game.flash = .35;
         game.shake = .28;
-        sound(won ? 660 : 130, .25, won ? "triangle" : "square");
+        if (won) sfx("win"); else { sfx("explosion"); sfx("lose"); }
         showMessage(resultText || (won ? "MISSION COMPLETE!" : "GAME OVER"), won ? `${modes[currentMode].name} cleared. Score: ${Math.floor(game.score)}. Coins and XP added to your profile.` : `Score: ${Math.floor(game.score)}. Your best run is saved locally.`, currentMode === "online" ? "REMATCH" : "PLAY AGAIN");
         document.querySelector("#pause-button").textContent = "Ⅱ PAUSE";
         document.querySelector("#difficulty").disabled = false;
@@ -1898,6 +2254,15 @@
             size: rand(1.5, 4),
             color: colors[Math.floor(Math.random() * colors.length)]
           });
+        }
+        if (game.particles.length > preset.particleLimit) game.particles.splice(0, game.particles.length - preset.particleLimit);
+      }
+      function spawnSmokeParticles(x, y, count = 2) {
+        if (!settings.particles || !game) return;
+        const preset = graphicsPresets[settings.graphicsQuality];
+        for (let i = 0; i < count; i++) {
+          const lifetime = rand(.45, .9);
+          game.particles.push({ x: x + rand(-16, 16), y: y + rand(-4, 8), vx: rand(-24, 24), vy: rand(18, 52), life: lifetime, maxLife: lifetime, size: rand(3, 6.5), color: "#9fb2c4" });
         }
         if (game.particles.length > preset.particleLimit) game.particles.splice(0, game.particles.length - preset.particleLimit);
       }
@@ -2021,7 +2386,7 @@
         if (currentMode === "duo") {
           for (const player of game.players) {
             const x = W / 2 + (player.laneVisual - 1) * 185;
-            drawCar(x, 433, player.color, false, 1);
+            drawCar(x, 433, player.color, false, 1, false, { tilt: clamp((player.lane - player.laneVisual) * .14, -.16, .16), boosting: player.isBoosting && game.running });
             ctx.fillStyle = player.color;
             ctx.font = "900 10px Segoe UI";
             ctx.textAlign = "center";
@@ -2029,7 +2394,7 @@
           }
         } else {
           const localX = W / 2 + (game.laneVisual - 1) * 185;
-          drawCar(localX, 433, "#d4ff35", false, 1);
+          drawCar(localX, 433, "#d4ff35", false, 1, false, { tilt: clamp((game.lane - game.laneVisual) * .14, -.16, .16), boosting: game.isBoosting && game.running });
           if (currentMode === "online") {
             ctx.fillStyle = "#d4ff35";
             ctx.font = "900 10px Segoe UI";
@@ -2046,7 +2411,7 @@
         }
         if (chase) {
           const siren = Math.sin(game.elapsed * 13) > 0;
-          drawCar(W / 2 + (game.laneVisual - 1) * 185, 494, "#dce5eb", true, .72, siren);
+          drawCar(W / 2 + (game.laneVisual - 1) * 185, 494, "#dce5eb", true, .72, siren, { tilt: clamp((game.lane - game.laneVisual) * .1 + Math.sin(game.elapsed * 2.4) * .02, -.14, .14) });
           ctx.fillStyle = "#e5b867";
           ctx.font = "900 13px Segoe UI";
           ctx.textAlign = "center";
@@ -2068,8 +2433,19 @@
           ctx.fillText("HIGHWAY RUSH", W / 2, 29);
         }
       }
-      function drawCar(x, y, color, police = false, scale = 1, siren = false) {
-        ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
+      function drawCar(x, y, color, police = false, scale = 1, siren = false, anim = {}) {
+        ctx.save(); ctx.translate(x, y); ctx.rotate(anim.tilt || 0); ctx.scale(scale, scale);
+        if (anim.boosting) {
+          const flicker = .8 + .35 * Math.sin(game.elapsed * 44) + rand(-.08, .08);
+          for (const [flameColor, width, length] of [["#2563eb", 17, 44], ["#42dfff", 11, 34], ["#e0fbff", 6, 22]]) {
+            ctx.fillStyle = flameColor;
+            ctx.globalAlpha = .82;
+            ctx.beginPath();
+            ctx.moveTo(-width / 2, 46); ctx.lineTo(0, 46 + length * flicker); ctx.lineTo(width / 2, 46);
+            ctx.closePath(); ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+        }
         const glow = graphicsPresets[settings.graphicsQuality].glow;
         ctx.fillStyle = "#06080d";
         roundedRect(-30, -47, 60, 91, 13, "#06080d");
@@ -2160,21 +2536,35 @@
         }
       }
       function drawBike(x, y, angle) {
-        ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+        const squash = game.bikeSquash || 0;
+        const lean = game.bikeLean || 0;
+        ctx.save(); ctx.translate(x, y + squash * 5); ctx.rotate(angle); ctx.scale(1 + squash * .06, 1 - squash * .13);
         ctx.strokeStyle = "#d4ff35"; ctx.lineWidth = 4;
         for (const wheelX of [-23, 24]) {
           ctx.fillStyle = "#11151b";
           ctx.beginPath(); ctx.arc(wheelX, 11, 13, 0, Math.PI * 2); ctx.fill();
           ctx.strokeStyle = "#aab4bf"; ctx.lineWidth = 2;
           ctx.beginPath(); ctx.arc(wheelX, 11, 7, 0, Math.PI * 2); ctx.stroke();
+          const spin = game.distance * .09;
+          ctx.beginPath();
+          for (let spoke = 0; spoke < 3; spoke++) {
+            const spokeAngle = spin + spoke * Math.PI / 3;
+            ctx.moveTo(wheelX - Math.cos(spokeAngle) * 11, 11 - Math.sin(spokeAngle) * 11);
+            ctx.lineTo(wheelX + Math.cos(spokeAngle) * 11, 11 + Math.sin(spokeAngle) * 11);
+          }
+          ctx.stroke();
         }
         ctx.strokeStyle = "#d4ff35"; ctx.lineWidth = 4;
         ctx.beginPath(); ctx.moveTo(-23, 11); ctx.lineTo(-7, -7); ctx.lineTo(8, 11); ctx.lineTo(24, 11); ctx.lineTo(8, 11); ctx.lineTo(3, -6); ctx.lineTo(15, -9); ctx.stroke();
         ctx.strokeStyle = "#dce5eb"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-7, -7); ctx.lineTo(-12, -16); ctx.moveTo(10, -9); ctx.lineTo(17, -15); ctx.stroke();
+        ctx.save(); ctx.translate(0, -4); ctx.rotate(lean);
         ctx.fillStyle = "#ff6938";
-        ctx.beginPath(); ctx.arc(1, -24, 9, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = "#f0f3f3"; ctx.lineWidth = 7;
-        ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(-4, -2); ctx.lineTo(8, 4); ctx.stroke();
+        ctx.beginPath(); ctx.arc(1, -20, 9, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#f0f3f3"; ctx.lineWidth = 7; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(-4, 2); ctx.lineTo(8, 8); ctx.stroke();
+        ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(13, -6); ctx.stroke();
+        ctx.restore();
         ctx.restore();
       }
 
@@ -2200,54 +2590,138 @@
           ctx.shadowBlur = 12; ctx.shadowColor = ctx.fillStyle; ctx.fill(); ctx.shadowBlur = 0;
         }
         for (const enemy of game.enemies) {
-          if (isTank) drawTank(enemy.x, enemy.y, Math.atan2(game.y - enemy.y, game.x - enemy.x), "#d67842", true);
-          else if (isCommando) drawSoldier(enemy.x, enemy.y, Math.atan2(game.y - enemy.y, game.x - enemy.x), true);
+          if (isTank) drawTank(enemy.x, enemy.y, Math.atan2(game.y - enemy.y, game.x - enemy.x), "#d67842", true, enemy);
+          else if (isCommando) drawSoldier(enemy.x, enemy.y, Math.atan2(game.y - enemy.y, game.x - enemy.x), true, enemy);
           else drawZombie(enemy);
         }
-        if (isTank) drawTank(game.x, game.y, game.angle, "#d4ff35", false);
-        else if (isCommando) drawSoldier(game.x, game.y, game.angle, false);
+        if (isTank) drawTank(game.x, game.y, game.turretAngle === undefined ? game.angle : game.turretAngle, "#d4ff35", false, null);
+        else if (isCommando) drawSoldier(game.x, game.y, game.angle, false, null);
         else drawSurvivor(game.x, game.y, game.angle);
         ctx.fillStyle = isCommando ? "#b3d3e0" : "#d4ff35";
         ctx.font = "900 13px Segoe UI";
         ctx.textAlign = "left";
         ctx.fillText(isTank ? "ARMORED ARENA" : isCommando ? "COMMANDO WAR · COMBAT ZONE" : "LAST STAND", 22, 28);
       }
-      function drawTank(x, y, angle, color, enemy) {
-        ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
-        ctx.fillStyle = "#242a27";
-        roundedRect(-24, -21, 48, 42, 9, "#242a27");
+      function drawMuzzleFlash(x, y) {
+        if (!game.muzzle || game.muzzle <= 0) return;
+        ctx.save(); ctx.translate(x, y);
+        ctx.fillStyle = "#fff3a6";
+        ctx.shadowColor = "#ffb13b"; ctx.shadowBlur = 14;
+        ctx.beginPath();
+        for (let point = 0; point < 8; point++) {
+          const radius = point % 2 ? 4 : 13;
+          const pointAngle = point * Math.PI / 4 + game.elapsed * 30;
+          const px = Math.cos(pointAngle) * radius, py = Math.sin(pointAngle) * radius;
+          if (point === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      function drawTank(x, y, angle, color, enemy, foe) {
+        const dying = foe && foe.hp <= 0;
+        const flinch = foe ? (foe.flinch || 0) : 0;
+        ctx.save(); ctx.translate(x, y);
+        if (dying) { ctx.globalAlpha = clamp(foe.dying / .38, 0, 1); ctx.rotate((1 - foe.dying / .38) * .5); }
+        ctx.rotate(angle + (flinch > 0 ? Math.sin(game.elapsed * 70) * flinch * .35 : 0));
+        const treadOffset = (game.elapsed * (enemy ? 34 : game.moving ? 52 : 6) + (foe ? foe.seed * 20 : 0)) % 12;
+        for (const treadY of [-21, 12]) {
+          roundedRect(-24, treadY, 48, 9, 4, "#1b201d");
+          ctx.fillStyle = "#3d4741";
+          for (let dash = -24 + treadOffset; dash < 24; dash += 12) ctx.fillRect(dash, treadY + 2, 6, 5);
+        }
         ctx.fillStyle = color;
         roundedRect(-17, -16, 34, 32, 7, color);
         ctx.fillStyle = enemy ? "#694b38" : "#778d42";
         ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#a7b595"; ctx.fillRect(0, -4, 35, 8);
+        const recoil = enemy ? 0 : (game.recoil || 0) * 5;
+        ctx.fillStyle = "#a7b595"; ctx.fillRect(-recoil, -4, 35, 8);
+        ctx.fillStyle = "#5d6b52"; ctx.fillRect(28 - recoil, -5, 7, 10);
+        if (!enemy) drawMuzzleFlash(38 - recoil, 0);
         ctx.restore();
       }
       function drawZombie(enemy) {
-        ctx.save(); ctx.translate(enemy.x, enemy.y);
+        const dying = enemy.hp <= 0;
+        const shamble = Math.sin(game.elapsed * 5.2 + enemy.seed);
+        const flinch = enemy.flinch || 0;
+        ctx.save(); ctx.translate(enemy.x, enemy.y + Math.abs(shamble) * 2);
+        if (dying) { const fall = 1 - enemy.dying / .38; ctx.globalAlpha = clamp(enemy.dying / .38, 0, 1); ctx.rotate(fall * 1.35); ctx.scale(1, 1 - fall * .35); }
+        ctx.rotate(shamble * .14 + (flinch > 0 ? Math.sin(game.elapsed * 60) * flinch * .5 : 0));
+        ctx.strokeStyle = "#55763c"; ctx.lineWidth = 6; ctx.lineCap = "round";
+        // shuffling legs
+        ctx.beginPath();
+        ctx.moveTo(-3, 10); ctx.lineTo(-7 + shamble * 5, 20);
+        ctx.moveTo(4, 10); ctx.lineTo(8 - shamble * 5, 20);
+        ctx.stroke();
+        // reaching arms toward the player
+        const reachAngle = Math.atan2(game.y - enemy.y, game.x - enemy.x);
+        ctx.save(); ctx.rotate(reachAngle);
+        ctx.strokeStyle = "#6f994b"; ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(6, -7); ctx.lineTo(21 + shamble * 3, -9);
+        ctx.moveTo(6, 7); ctx.lineTo(21 - shamble * 3, 9);
+        ctx.stroke();
+        ctx.restore();
         ctx.fillStyle = "#6f994b";
         ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#587a3e";
+        ctx.beginPath(); ctx.arc(0, -8, 9, Math.PI, Math.PI * 2); ctx.fill();
         ctx.fillStyle = "#c3ed87";
         ctx.beginPath(); ctx.arc(-5, -3, 2.3, 0, Math.PI * 2); ctx.arc(5, -3, 2.3, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = "#302d23"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 4, 5, .15, Math.PI - .15); ctx.stroke();
         ctx.restore();
       }
-      function drawSoldier(x, y, angle, enemy) {
-        ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+      function drawSoldier(x, y, angle, enemy, foe) {
+        const dying = foe && foe.hp <= 0;
+        const seed = foe ? foe.seed : 0;
+        const moving = enemy ? !dying : game.moving;
+        const swing = moving ? Math.sin(game.elapsed * 11 + seed) : 0;
+        const bob = moving ? Math.abs(Math.cos(game.elapsed * 11 + seed)) * 2.2 : Math.sin(game.elapsed * 2.4 + seed) * .7;
+        const flinch = foe ? (foe.flinch || 0) : 0;
+        ctx.save(); ctx.translate(x, y - bob);
+        if (dying) { const fall = 1 - foe.dying / .38; ctx.globalAlpha = clamp(foe.dying / .38, 0, 1); ctx.rotate(fall * 1.5); }
+        ctx.rotate(angle + (flinch > 0 ? Math.sin(game.elapsed * 65) * flinch * .45 : 0));
+        // swinging legs (behind body, facing +x)
+        ctx.strokeStyle = enemy ? "#4a3a32" : "#3c4a34"; ctx.lineWidth = 6; ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-6, -5); ctx.lineTo(-15 + swing * 7, -8);
+        ctx.moveTo(-6, 5); ctx.lineTo(-15 - swing * 7, 8);
+        ctx.stroke();
         ctx.fillStyle = enemy ? "#9a624a" : "#d4ff35";
         roundedRect(-12, -12, 25, 24, 7, ctx.fillStyle);
+        // arms holding the rifle, recoil kick for the player
+        const recoil = enemy ? 0 : (game.recoil || 0) * 4;
+        ctx.strokeStyle = enemy ? "#7d4f3a" : "#b8d92e"; ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(2, -9); ctx.lineTo(14 - recoil, -4);
+        ctx.moveTo(2, 9); ctx.lineTo(18 - recoil, 3);
+        ctx.stroke();
         ctx.fillStyle = enemy ? "#38414a" : "#445b3d";
         ctx.beginPath(); ctx.arc(0, -9, 10, Math.PI, Math.PI * 2); ctx.fill();
         ctx.fillStyle = "#e4d8b6";
-        ctx.fillRect(2, -2, 27, 5);
-        ctx.fillStyle = "#26323b"; ctx.fillRect(22, -4, 10, 9);
+        ctx.fillRect(2 - recoil, -2, 27, 5);
+        ctx.fillStyle = "#26323b"; ctx.fillRect(22 - recoil, -4, 10, 9);
+        if (!enemy) drawMuzzleFlash(35 - recoil, 0);
         ctx.restore();
       }
       function drawSurvivor(x, y, angle) {
-        ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+        const swing = game.moving ? Math.sin(game.elapsed * 11) : 0;
+        const bob = game.moving ? Math.abs(Math.cos(game.elapsed * 11)) * 2.2 : Math.sin(game.elapsed * 2.4) * .7;
+        ctx.save(); ctx.translate(x, y - bob); ctx.rotate(angle);
+        ctx.strokeStyle = "#3c4a34"; ctx.lineWidth = 6; ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-6, -5); ctx.lineTo(-15 + swing * 7, -8);
+        ctx.moveTo(-6, 5); ctx.lineTo(-15 - swing * 7, 8);
+        ctx.stroke();
         ctx.fillStyle = "#d4ff35";
         ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#e4e8e6"; ctx.fillRect(7, -4, 26, 8);
+        const recoil = (game.recoil || 0) * 4;
+        ctx.strokeStyle = "#b8d92e"; ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(2, -9); ctx.lineTo(14 - recoil, -4);
+        ctx.moveTo(2, 9); ctx.lineTo(18 - recoil, 3);
+        ctx.stroke();
+        ctx.fillStyle = "#e4e8e6"; ctx.fillRect(7 - recoil, -4, 26, 8);
+        drawMuzzleFlash(36 - recoil, 0);
         ctx.restore();
       }
       function draw() {
@@ -2299,13 +2773,14 @@
         if (boosting) {
           game.speed = 1.8 * speedScale * (rageMode ? 1.18 : 1);
           game.nitro = Math.max(0, game.nitro - 43 * dt / nitroScale);
-          if (!game.isBoosting) sound(125, .12);
+          if (!game.isBoosting) sfx("nitro");
         }
         else game.nitro = Math.min(100, game.nitro + 13 * dt * nitroScale);
         game.isBoosting = boosting;
         if (keys.has("arrowleft") || keys.has("a") || held.has("left")) game.lane = Math.max(0, game.lane - 3 * handling * dt);
         if (keys.has("arrowright") || keys.has("d") || held.has("right")) game.lane = Math.min(2, game.lane + 3 * handling * dt);
         game.laneVisual += (game.lane - game.laneVisual) * Math.min(1, dt * 12);
+        if (Math.abs(game.lane - game.laneVisual) > .28 && game.speed > 1.15) spawnSmokeParticles(W / 2 + (game.laneVisual - 1) * 185, 478, 2);
         game.distance += dt * game.speed * 155;
         game.score += dt * game.speed * 10;
         game.elapsed += dt;
@@ -2324,8 +2799,14 @@
             game.flash = .3;
             game.explosion = .36;
             spawnImpactParticles(W / 2 + (game.laneVisual - 1) * 185, 435);
-            sound(90, .14, "square");
+            sfx("crash");
             if (currentMode === "chase") game.pursuit += 24;
+          }
+        }
+        for (const obstacle of game.obstacles) {
+          if (!obstacle.passed && obstacle.z >= 1) {
+            obstacle.passed = true;
+            if (!obstacle.hit && Math.abs(obstacle.lane - game.lane) < 1.05) { sfx("nearMiss"); game.score += 15; }
           }
         }
         game.obstacles = game.obstacles.filter(obstacle => obstacle.z < 1.12);
@@ -2356,12 +2837,13 @@
           if (boosting) {
             player.speed = 1.8 * (rageMode ? 1.18 : 1);
             player.nitro = Math.max(0, player.nitro - 43 * dt);
-            if (!player.isBoosting) sound(125, .12);
+            if (!player.isBoosting) sfx("nitro");
           } else player.nitro = Math.min(100, player.nitro + 13 * dt);
           player.isBoosting = boosting;
           if (keys.has(control.left) || (control.touch && held.has("left"))) player.lane = Math.max(0, player.lane - 3 * dt);
           if (keys.has(control.right) || (control.touch && held.has("right"))) player.lane = Math.min(2, player.lane + 3 * dt);
           player.laneVisual += (player.lane - player.laneVisual) * Math.min(1, dt * 12);
+          if (Math.abs(player.lane - player.laneVisual) > .28 && player.speed > 1.15) spawnSmokeParticles(W / 2 + (player.laneVisual - 1) * 185, 478, 1);
           player.distance += dt * player.speed * 155;
           player.score += dt * player.speed * 10;
         }
@@ -2384,7 +2866,7 @@
               game.flash = .24;
               game.explosion = .32;
               spawnImpactParticles(W / 2 + (player.laneVisual - 1) * 185, 435);
-              sound(90, .14, "square");
+              sfx("crash");
             }
           }
         }
@@ -2422,7 +2904,7 @@
           if (Number.isFinite(game.nitro)) game.nitro = Math.min(100, game.nitro + 30);
           showToast("CHAOS DROP — +125 SCORE + NITRO!");
         }
-        sound(740, .16, "triangle");
+        sfx("coin");
         game.chaosTimer = rand(8, 13);
       }
       function updateBike(dt) {
@@ -2434,18 +2916,21 @@
         if (boosting) {
           game.speed = 1.75 * (rageMode ? 1.18 : 1);
           game.nitro = Math.max(0, game.nitro - 38 * dt);
-          if (!game.isBoosting) sound(125, .12);
+          if (!game.isBoosting) sfx("nitro");
         } else game.nitro = Math.min(100, game.nitro + 12 * dt);
         game.isBoosting = boosting;
         game.distance += dt * game.speed * 135;
         game.score += dt * game.speed * 12;
+        game.bikeSquash = Math.max(0, (game.bikeSquash || 0) - dt * 4.5);
+        const leanTarget = game.bikeHeight > 0 ? clamp(game.bikeAngle * .22, -.5, .5) : (keys.has("arrowright") || keys.has("d") ? .14 : keys.has("arrowleft") || keys.has("a") ? -.14 : 0);
+        game.bikeLean = (game.bikeLean || 0) + (leanTarget - (game.bikeLean || 0)) * Math.min(1, dt * 7);
         game.elapsed += dt;
         game.jumpCooldown = Math.max(0, (game.jumpCooldown || 0) - dt);
         const jumpPressed = keys.has(" ") || held.has("fire");
         if (jumpPressed && game.bikeHeight <= 0 && game.jumpCooldown <= 0) {
           game.bikeVelocity = 445;
           game.jumpCooldown = .5;
-          sound(320, .09, "triangle");
+          sfx("jump");
         }
         if (game.bikeHeight > 0 || game.bikeVelocity > 0) {
           game.bikeHeight += game.bikeVelocity * dt;
@@ -2455,18 +2940,19 @@
           if (game.bikeHeight <= 0) {
             game.bikeHeight = 0;
             game.bikeVelocity = 0;
+            game.bikeSquash = 1;
             if (Math.abs(game.bikeAngle) >= 4.5) {
               game.tricks++;
               game.score += 250;
               showToast("CLEAN FLIP! +250 POINTS 🏍️");
-              sound(680, .12, "triangle");
+              sfx("trick");
             } else if (Math.abs(game.bikeAngle) > 1.15) {
               game.health--;
               game.shake = .25;
               game.flash = .3;
               game.explosion = .36;
               spawnImpactParticles(245, 405);
-              sound(90, .14, "square");
+              sfx("crash");
             }
             game.bikeAngle = 0;
           }
@@ -2483,7 +2969,7 @@
             obstacle.hit = true;
             game.bikeVelocity = 345;
             game.bikeHeight = 1;
-            sound(240, .1, "triangle");
+            sfx("jump");
           } else if (obstacle.type === "barrier" && !obstacle.hit && obstacle.x <= 270 && obstacle.x > 225) {
             obstacle.hit = true;
             if (game.bikeHeight < 48) {
@@ -2492,7 +2978,7 @@
               game.flash = .3;
               game.explosion = .36;
               spawnImpactParticles(245, 405 - game.bikeHeight);
-              sound(90, .14, "square");
+              sfx("crash");
             } else {
               game.score += 60;
             }
@@ -2514,7 +3000,7 @@
         else if (edge === 2) { x = rand(25, W - 25); y = H - 28; }
         else { x = 28; y = rand(25, H - 25); }
         const armored = currentMode === "tank" || currentMode === "commando";
-        game.enemies.push({ x, y, hp: currentMode === "tank" ? 2 : currentMode === "commando" ? 2 : 1, speed: currentMode === "tank" ? 39 : armored ? rand(32, 46) : rand(24, 43) });
+        game.enemies.push({ x, y, hp: currentMode === "tank" ? 2 : currentMode === "commando" ? 2 : 1, speed: currentMode === "tank" ? 39 : armored ? rand(32, 46) : rand(24, 43), seed: rand(0, Math.PI * 2), flinch: 0, dying: 0 });
       }
       function shoot() {
         if (game.fireCooldown > 0) return;
@@ -2522,7 +3008,9 @@
         const angle = game.angle;
         const speed = currentMode === "tank" ? 440 : 590;
         game.bullets.push({ x: game.x + Math.cos(angle) * 29, y: game.y + Math.sin(angle) * 29, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: 1.15 });
-        sound(currentMode === "tank" ? 145 : currentMode === "commando" ? 195 : 260, .045, "square");
+        game.recoil = 1;
+        game.muzzle = .07;
+        sfx("shoot");
       }
       function updateArena(dt) {
         let dx = 0, dy = 0;
@@ -2530,11 +3018,19 @@
         if (keys.has("arrowright") || keys.has("d") || held.has("right")) dx++;
         if (keys.has("arrowup") || keys.has("w") || held.has("up")) dy--;
         if (keys.has("arrowdown") || keys.has("s") || held.has("down")) dy++;
+        game.moving = Boolean(dx || dy);
+        game.recoil = Math.max(0, (game.recoil || 0) - dt * 9);
+        game.muzzle = Math.max(0, (game.muzzle || 0) - dt);
         const length = Math.hypot(dx, dy) || 1;
         const speed = (currentMode === "tank" ? 150 : 190) / game.difficultyScale;
         game.x = clamp(game.x + dx / length * speed * dt, 32, W - 32);
         game.y = clamp(game.y + dy / length * speed * dt, 32, H - 32);
         game.angle = Math.atan2(pointer.y - game.y, pointer.x - game.x);
+        if (game.turretAngle === undefined) game.turretAngle = game.angle;
+        let angleDiff = game.angle - game.turretAngle;
+        while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+        while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+        game.turretAngle += angleDiff * Math.min(1, dt * (currentMode === "tank" ? 5.5 : 14));
         game.elapsed += dt;
         game.spawn -= dt;
         game.fireCooldown -= dt;
@@ -2549,18 +3045,25 @@
           for (const enemy of game.enemies) {
             if (enemy.hp > 0 && Math.hypot(enemy.x - bullet.x, enemy.y - bullet.y) < (currentMode === "tank" ? 23 : 18)) {
               enemy.hp--;
+              enemy.flinch = .2;
+              enemy.x += bullet.vx * .012;
+              enemy.y += bullet.vy * .012;
               bullet.life = 0;
+              spawnImpactParticles(enemy.x, enemy.y);
               if (enemy.hp <= 0) {
+                enemy.dying = .38;
                 game.kills++;
                 game.score += currentMode === "tank" ? 125 : 100;
-                sound(560, .06, "triangle");
-              }
+                sfx("kill");
+              } else sfx("hit");
               break;
             }
           }
         }
         game.bullets = game.bullets.filter(bullet => bullet.life > 0 && bullet.x > 0 && bullet.x < W && bullet.y > 0 && bullet.y < H);
         for (const enemy of game.enemies) {
+          enemy.flinch = Math.max(0, (enemy.flinch || 0) - dt);
+          if (enemy.hp <= 0) { enemy.dying = Math.max(0, (enemy.dying || 0) - dt); continue; }
           const angle = Math.atan2(game.y - enemy.y, game.x - enemy.x);
           const enemySpeed = enemy.speed * game.difficultyScale * (rageMode ? 1.35 : 1);
           enemy.x += Math.cos(angle) * enemySpeed * dt;
@@ -2572,10 +3075,10 @@
             game.flash = .26;
             game.explosion = .36;
             spawnImpactParticles(game.x, game.y);
-            sound(100, .12, "square");
+            sfx("hit");
           }
         }
-        game.enemies = game.enemies.filter(enemy => enemy.hp > 0);
+        game.enemies = game.enemies.filter(enemy => enemy.hp > 0 || enemy.dying > 0);
         if (game.health <= 0) endGame(false);
         if (game.kills >= modes[currentMode].goal) endGame(true);
         game.shake = Math.max(0, game.shake - dt);
@@ -2641,7 +3144,7 @@
         }
       }, true);
 
-      document.querySelectorAll(".launch").forEach(button => button.addEventListener("click", () => start(button.dataset.mode)));
+      document.querySelectorAll(".launch").forEach(button => button.addEventListener("click", () => { sfx("click"); start(button.dataset.mode); }));
       messageButton.addEventListener("click", () => {
         if (!game) return;
         if (game.over) {
@@ -2658,6 +3161,7 @@
             }
             if (sendNetwork({ type: "rematch" })) {
               network.rematchSent = true;
+              sfx("ready");
               messageButton.disabled = true;
               messageButton.textContent = "WAITING FOR OPPONENT…";
               messageCopy.textContent = "Rematch requested. The race restarts as soon as your opponent taps REMATCH too.";
@@ -2695,6 +3199,7 @@
       homeButton.addEventListener("click", () => closeGameScreen());
       document.querySelector("#browse-games").addEventListener("click", () => document.querySelector("#games").scrollIntoView({ behavior: "smooth" }));
       document.querySelector("#quick-play").addEventListener("click", () => {
+        sfx("click");
         const choices = Object.keys(modes).filter(mode => mode !== "duo" && mode !== "online");
         start(choices[Math.floor(Math.random() * choices.length)]);
       });
