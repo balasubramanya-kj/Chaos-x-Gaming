@@ -23,6 +23,8 @@
       --blue: #57d8ff;
       --muted: #98a2b1;
       --line: rgba(255,255,255,.1);
+      --touch-btn-scale: 1;
+      --touch-btn-opacity: 1;
     }
     * { box-sizing: border-box; }
     body {
@@ -245,6 +247,46 @@
     .tilt-chip { left: 10px; top: 52px; }
     .tilt-chip[aria-pressed="true"] { border-color: var(--lime); color: var(--lime); }
     .rotate-hint[hidden], .tilt-chip[hidden] { display: none; }
+    .steer-chip { border-color: rgba(212,255,53,.45); }
+    .steer-wheel {
+      position: absolute; z-index: 6; left: calc(14px + env(safe-area-inset-left));
+      bottom: calc(104px + env(safe-area-inset-bottom));
+      width: calc(132px * var(--touch-btn-scale)); height: calc(132px * var(--touch-btn-scale));
+      opacity: var(--touch-btn-opacity); touch-action: none; user-select: none; -webkit-user-select: none;
+      -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; pointer-events: auto;
+    }
+    .game-panel.left-hand .steer-wheel { left: auto; right: calc(14px + env(safe-area-inset-right)); }
+    .steer-wheel[hidden], .arena-joystick[hidden], .fighter-cluster[hidden] { display: none; }
+    .steer-wheel-rotor {
+      position: absolute; inset: 0; border-radius: 50%;
+      border: calc(13px * var(--touch-btn-scale)) solid rgba(25,33,44,.82);
+      box-shadow: inset 0 0 0 2px rgba(212,255,53,.5), 0 8px 24px rgba(0,0,0,.45);
+      will-change: transform;
+    }
+    .steer-wheel-rotor::before, .steer-wheel-rotor::after {
+      content: ""; position: absolute; left: 50%; top: 50%; background: rgba(212,255,53,.75); border-radius: 99px;
+    }
+    .steer-wheel-rotor::before { width: 82%; height: 9px; transform: translate(-50%,-50%); }
+    .steer-wheel-rotor::after { width: 9px; height: 46%; transform: translate(-50%,0); }
+    .steer-wheel-hub {
+      position: absolute; left: 50%; top: 50%; width: 30%; height: 30%; border-radius: 50%;
+      transform: translate(-50%,-50%); display: grid; place-items: center;
+      background: rgba(13,18,25,.92); border: 1px solid rgba(212,255,53,.6);
+      color: var(--lime); font-size: 10px; font-weight: 1000; letter-spacing: .05em;
+    }
+    .arena-joystick {
+      position: absolute; z-index: 6; width: calc(116px * var(--touch-btn-scale)); height: calc(116px * var(--touch-btn-scale));
+      margin: calc(-58px * var(--touch-btn-scale)) 0 0 calc(-58px * var(--touch-btn-scale));
+      border-radius: 50%; border: 1px solid rgba(255,255,255,.4); background: rgba(25,33,44,.42);
+      opacity: var(--touch-btn-opacity); pointer-events: none;
+    }
+    .arena-joystick-knob {
+      position: absolute; left: 50%; top: 50%; width: 46%; height: 46%; border-radius: 50%;
+      background: rgba(212,255,53,.82); transform: translate(-50%,-50%); will-change: transform;
+    }
+    .fighter-cluster { display: flex; align-items: flex-end; gap: 9px; }
+    .game-panel.left-hand .touch-controls { flex-direction: row-reverse; }
+    .touch-btn[hidden] { display: none; }
     .tips { margin: 18px 0 0; padding: 14px 16px; border-left: 2px solid var(--lime); background: #111720; color: #aeb8c4; font-size: 12px; line-height: 1.6; }
     .platform-grid { display: grid; grid-template-columns: 1.05fr 1fr 1fr; gap: 14px; }
     .platform-card { border: 1px solid var(--line); border-radius: 14px; background: linear-gradient(145deg, #171e28, #11161e); padding: 18px; min-width: 0; }
@@ -427,7 +469,8 @@
       }
       .game-panel.active .touch-cluster { gap: 12px; }
       .game-panel.active .touch-btn {
-        width: 64px; height: 64px; border-radius: 50%; font-size: 24px;
+        width: calc(64px * var(--touch-btn-scale)); height: calc(64px * var(--touch-btn-scale)); border-radius: 50%; font-size: 24px;
+        opacity: var(--touch-btn-opacity);
         border: 1px solid rgba(255,255,255,.38); background: rgba(25,33,44,.66);
         color: #f4f6fa; pointer-events: auto;
         -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
@@ -435,7 +478,7 @@
       }
       .game-panel.active .touch-btn:active { background: rgba(212,255,53,.85); color: #10130a; transform: scale(.94); }
       .game-panel.active .touch-btn.fire {
-        width: 80px; height: 80px; font-size: 13px; color: #ffb59d;
+        width: calc(80px * var(--touch-btn-scale)); height: calc(80px * var(--touch-btn-scale)); font-size: 13px; color: #ffb59d;
         border-color: rgba(255,105,56,.75); background: rgba(64,28,16,.55);
       }
       .game-panel.active .touch-btn.fire:active { background: rgba(255,105,56,.9); color: #fff; }
@@ -446,8 +489,9 @@
     @media (pointer: coarse) and (max-height: 520px) {
       .game-panel.active .game-heading { padding-bottom: 5px; }
       .game-panel.active .hud { margin: 5px 0 4px; }
-      .game-panel.active .touch-btn { width: 54px; height: 54px; font-size: 20px; }
-      .game-panel.active .touch-btn.fire { width: 68px; height: 68px; font-size: 11px; }
+      .game-panel.active .touch-btn { width: calc(54px * var(--touch-btn-scale)); height: calc(54px * var(--touch-btn-scale)); font-size: 20px; }
+      .game-panel.active .touch-btn.fire { width: calc(68px * var(--touch-btn-scale)); height: calc(68px * var(--touch-btn-scale)); font-size: 11px; }
+      .steer-wheel { width: calc(108px * var(--touch-btn-scale)); height: calc(108px * var(--touch-btn-scale)); bottom: calc(88px + env(safe-area-inset-bottom)); }
     }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation-duration: .01ms !important; } }
   </style>
@@ -497,11 +541,52 @@
           <option value="low">LOW</option>
         </select>
       </label>
+      <label class="setting-control" for="steer-mode">
+        <span>📱 STEER MODE (PHONE RACING)</span>
+        <select id="steer-mode">
+          <option value="buttons">🎮 Buttons</option>
+          <option value="swipe">👆 Swipe</option>
+          <option value="drag">🖐 Drag</option>
+          <option value="wheel">🎡 Wheel</option>
+          <option value="tilt">📱 Tilt</option>
+          <option value="tap">👉 Tap sides</option>
+        </select>
+        <small>Tap the in-game steer chip to switch while racing.</small>
+      </label>
+      <label class="setting-control" for="steer-sensitivity">
+        <span>STEER SENSITIVITY <output id="steer-sensitivity-value" for="steer-sensitivity">100%</output></span>
+        <input id="steer-sensitivity" type="range" min="50" max="150" step="5">
+      </label>
+      <label class="setting-control" for="arena-move-mode">
+        <span>🕹 ARENA MOVE (TANK / COMMANDO / ZOMBIE)</span>
+        <select id="arena-move-mode">
+          <option value="buttons">🎮 Buttons</option>
+          <option value="joystick">🕹 Joystick</option>
+        </select>
+        <small>Joystick: thumb stick to move, drag other side to aim.</small>
+      </label>
+      <label class="setting-control" for="aim-sensitivity">
+        <span>AIM SENSITIVITY <output id="aim-sensitivity-value" for="aim-sensitivity">100%</output></span>
+        <input id="aim-sensitivity" type="range" min="50" max="150" step="5">
+      </label>
+      <label class="setting-control" for="button-size">
+        <span>TOUCH BUTTON SIZE <output id="button-size-value" for="button-size">100%</output></span>
+        <input id="button-size" type="range" min="80" max="130" step="5">
+      </label>
+      <label class="setting-control" for="button-opacity">
+        <span>TOUCH BUTTON OPACITY <output id="button-opacity-value" for="button-opacity">100%</output></span>
+        <input id="button-opacity" type="range" min="40" max="100" step="5">
+      </label>
     </div>
     <div class="setting-toggles">
       <label class="setting-toggle" for="screen-shake"><span>Screen shake</span><input id="screen-shake" type="checkbox"></label>
       <label class="setting-toggle" for="particles"><span>Particles &amp; impact sparks</span><input id="particles" type="checkbox"></label>
       <label class="setting-toggle" for="vibration"><span>Vibration (mobile haptics)</span><input id="vibration" type="checkbox"></label>
+      <label class="setting-toggle" for="left-hand"><span>Left-hand mode (swap touch sides)</span><input id="left-hand" type="checkbox"></label>
+      <label class="setting-toggle" for="tilt-invert"><span>Invert tilt steering</span><input id="tilt-invert" type="checkbox"></label>
+      <label class="setting-toggle" for="aim-assist"><span>Aim assist (arena, touch)</span><input id="aim-assist" type="checkbox"></label>
+      <label class="setting-toggle" for="auto-fire"><span>Auto-fire when enemy in aim (arena)</span><input id="auto-fire" type="checkbox"></label>
+      <label class="setting-toggle" for="fighter-buttons"><span>Fighter buttons (punch/kick/special/block)</span><input id="fighter-buttons" type="checkbox"></label>
     </div>
     <div class="settings-footer">
       <p>Changes save automatically on this device.</p>
@@ -600,7 +685,9 @@
         <canvas id="game-canvas-3d" width="960" height="540" aria-label="3D racing game canvas"></canvas>
         <div class="combo-popup" id="combo-popup" hidden aria-live="polite"></div>
         <button class="rotate-hint" id="rotate-hint" type="button" hidden>🔄 Rotate for bigger screen ✕</button>
-        <button class="tilt-chip" id="tilt-steer" type="button" aria-pressed="false" hidden>📱 TILT STEER OFF</button>
+        <button class="tilt-chip steer-chip" id="steer-mode-chip" type="button" aria-label="Switch steering mode" hidden>🎮 BUTTONS</button>
+        <div class="steer-wheel" id="steer-wheel" role="slider" aria-label="Steering wheel" aria-valuemin="-120" aria-valuemax="120" aria-valuenow="0" hidden><div class="steer-wheel-rotor" id="steer-wheel-rotor"><div class="steer-wheel-hub">CX</div></div></div>
+        <div class="arena-joystick" id="arena-joystick" hidden aria-hidden="true"><div class="arena-joystick-knob" id="arena-joystick-knob"></div></div>
         <div class="game-message" id="game-message">
           <h3 id="message-title">Ready?</h3>
           <p id="message-copy">Choose your controls and jump in.</p>
@@ -610,13 +697,20 @@
       <div class="controls">
         <div class="desktop-help" id="desktop-help"></div>
         <div class="touch-controls" aria-label="Touch game controls">
-          <div class="touch-cluster">
+          <div class="touch-cluster steer-cluster">
             <button class="touch-btn" data-hold="left" aria-label="Move left">←</button>
             <button class="touch-btn" data-hold="right" aria-label="Move right">→</button>
           </div>
-          <div class="touch-cluster">
+          <div class="fighter-cluster" id="fighter-cluster" hidden>
+            <button class="touch-btn" data-hold="punch" aria-label="Punch">👊</button>
+            <button class="touch-btn" data-hold="kick" aria-label="Kick">🦶</button>
+            <button class="touch-btn" data-hold="special" aria-label="Special">⚡</button>
+            <button class="touch-btn" data-hold="block" aria-label="Block">🛡</button>
+          </div>
+          <div class="touch-cluster action-cluster">
             <button class="touch-btn" data-hold="down" aria-label="Brake or move down">↓</button>
             <button class="touch-btn" data-hold="up" aria-label="Accelerate or move up">↑</button>
+            <button class="touch-btn" id="bike-trick" type="button" aria-label="Backflip trick" hidden>🤸</button>
             <button class="touch-btn fire" data-hold="fire" aria-label="Nitro or fire">⚡ NITRO</button>
           </div>
         </div>
@@ -727,7 +821,13 @@
       const installAppButton = document.querySelector("#install-app-button");
       const comboPopup = document.querySelector("#combo-popup");
       const rotateHint = document.querySelector("#rotate-hint");
-      const tiltButton = document.querySelector("#tilt-steer");
+      const steerChip = document.querySelector("#steer-mode-chip");
+      const steerWheel = document.querySelector("#steer-wheel");
+      const steerWheelRotor = document.querySelector("#steer-wheel-rotor");
+      const arenaJoystick = document.querySelector("#arena-joystick");
+      const arenaJoystickKnob = document.querySelector("#arena-joystick-knob");
+      const fighterCluster = document.querySelector("#fighter-cluster");
+      const bikeTrickButton = document.querySelector("#bike-trick");
       const serverUrlInput = document.querySelector("#server-url-input");
       const hud = document.querySelector("#hud");
       const keys = new Set();
@@ -775,7 +875,18 @@
         screenShake: true,
         particles: true,
         vibration: true,
-        graphicsQuality: "high"
+        graphicsQuality: "high",
+        steerMode: "buttons",
+        steerSensitivity: 100,
+        leftHand: false,
+        tiltInvert: false,
+        aimAssist: true,
+        autoFire: false,
+        arenaMoveMode: "buttons",
+        aimSensitivity: 100,
+        fighterButtons: true,
+        buttonSize: 100,
+        buttonOpacity: 100
       };
       const graphicsPresets = {
         high: { roadsideLights: 12, particles: 24, particleLimit: 144, glow: 16 },
@@ -783,6 +894,65 @@
         low: { roadsideLights: 4, particles: 7, particleLimit: 42, glow: 0 }
       };
       // [pure-mobile-helpers]
+      const STEER_MODES = ["buttons", "swipe", "drag", "wheel", "tilt", "tap"];
+      const ARENA_MOVE_MODES = ["buttons", "joystick"];
+      function nextSteerMode(mode) {
+        const index = STEER_MODES.indexOf(mode);
+        return STEER_MODES[(index + 1) % STEER_MODES.length];
+      }
+      function steerSensitivityFactor(sensitivity, mode) {
+        const factor = clamp(Number.isFinite(sensitivity) ? sensitivity : 100, 50, 150) / 100;
+        return mode === "online" ? Math.min(1, factor) : factor; // online fairness cap
+      }
+      function dragLaneDelta(dxPx, canvasWidth, sensitivity, mode) {
+        const width = Math.max(120, canvasWidth || 360);
+        return dxPx / (width * .3) * steerSensitivityFactor(sensitivity, mode);
+      }
+      function wheelLaneVelocity(angleDeg, sensitivity, mode) {
+        return clamp(angleDeg / 120, -1, 1) * 2.8 * steerSensitivityFactor(sensitivity, mode);
+      }
+      function wheelAngleFromDrag(startAngle, pointerDeltaDeg) {
+        let delta = pointerDeltaDeg;
+        while (delta > 180) delta -= 360;
+        while (delta < -180) delta += 360;
+        return clamp(startAngle + delta, -120, 120);
+      }
+      function tiltSteerValue(rawTilt, calibration, invert) {
+        const tilt = (rawTilt || 0) - (calibration || 0);
+        const dead = 4;
+        const value = Math.abs(tilt) <= dead ? 0 : clamp((tilt - Math.sign(tilt) * dead) / 16, -1, 1);
+        return invert ? -value : value;
+      }
+      function joystickVector(dx, dy, radius = 48) {
+        const dist = Math.hypot(dx, dy);
+        const magnitude = clamp(dist / Math.max(8, radius), 0, 1);
+        if (magnitude < .18 || dist < .01) return { x: 0, y: 0, magnitude: 0 };
+        return { x: dx / dist * magnitude, y: dy / dist * magnitude, magnitude };
+      }
+      function aimAssistAngle(angle, player, enemies, cone = .14) {
+        let best = null, bestDiff = cone;
+        for (const enemy of enemies || []) {
+          if (!enemy || enemy.hp <= 0) continue;
+          const target = Math.atan2(enemy.y - player.y, enemy.x - player.x);
+          let diff = target - angle;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          if (Math.abs(diff) < bestDiff) { bestDiff = Math.abs(diff); best = diff; }
+        }
+        return best === null ? angle : angle + best * .65;
+      }
+      function aimTargetInCone(angle, player, enemies, cone = .18) {
+        for (const enemy of enemies || []) {
+          if (!enemy || enemy.hp <= 0) continue;
+          let diff = Math.atan2(enemy.y - player.y, enemy.x - player.x) - angle;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          if (Math.abs(diff) <= cone) return true;
+        }
+        return false;
+      }
+      function touchButtonScale(buttonSize) { return clamp(Number.isFinite(buttonSize) ? buttonSize : 100, 80, 130) / 100; }
+      function touchButtonOpacity(buttonOpacity) { return clamp(Number.isFinite(buttonOpacity) ? buttonOpacity : 100, 40, 100) / 100; }
       function normalizeSettings(saved) {
         if (!saved || typeof saved !== "object") return { ...defaultSettings };
         return {
@@ -792,7 +962,18 @@
           screenShake: typeof saved.screenShake === "boolean" ? saved.screenShake : defaultSettings.screenShake,
           particles: typeof saved.particles === "boolean" ? saved.particles : defaultSettings.particles,
           vibration: typeof saved.vibration === "boolean" ? saved.vibration : defaultSettings.vibration,
-          graphicsQuality: Object.prototype.hasOwnProperty.call(graphicsPresets, saved.graphicsQuality) ? saved.graphicsQuality : defaultSettings.graphicsQuality
+          graphicsQuality: Object.prototype.hasOwnProperty.call(graphicsPresets, saved.graphicsQuality) ? saved.graphicsQuality : defaultSettings.graphicsQuality,
+          steerMode: STEER_MODES.includes(saved.steerMode) ? saved.steerMode : defaultSettings.steerMode,
+          steerSensitivity: Number.isFinite(saved.steerSensitivity) ? clamp(saved.steerSensitivity, 50, 150) : defaultSettings.steerSensitivity,
+          leftHand: typeof saved.leftHand === "boolean" ? saved.leftHand : defaultSettings.leftHand,
+          tiltInvert: typeof saved.tiltInvert === "boolean" ? saved.tiltInvert : defaultSettings.tiltInvert,
+          aimAssist: typeof saved.aimAssist === "boolean" ? saved.aimAssist : defaultSettings.aimAssist,
+          autoFire: typeof saved.autoFire === "boolean" ? saved.autoFire : defaultSettings.autoFire,
+          arenaMoveMode: ARENA_MOVE_MODES.includes(saved.arenaMoveMode) ? saved.arenaMoveMode : defaultSettings.arenaMoveMode,
+          aimSensitivity: Number.isFinite(saved.aimSensitivity) ? clamp(saved.aimSensitivity, 50, 150) : defaultSettings.aimSensitivity,
+          fighterButtons: typeof saved.fighterButtons === "boolean" ? saved.fighterButtons : defaultSettings.fighterButtons,
+          buttonSize: Number.isFinite(saved.buttonSize) ? clamp(saved.buttonSize, 80, 130) : defaultSettings.buttonSize,
+          buttonOpacity: Number.isFinite(saved.buttonOpacity) ? clamp(saved.buttonOpacity, 40, 100) : defaultSettings.buttonOpacity
         };
       }
       // Frame-rate-independent exponential damping: same feel at 30/60/120Hz.
@@ -958,10 +1139,17 @@
       }
       const isTouchDevice = window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
       const racingModes = ["race3d", "race", "chase", "online", "bike"];
+      const steerModesApplicable = ["race3d", "race", "chase", "online", "bike", "duo"];
+      const arenaModes = ["tank", "commando", "zombie"];
       const mobileState = {
         fullscreenEntered: false, wakeLock: null, rotateDismissed: false,
-        tiltOn: false, tiltSteer: 0, combo: { count: 0, expiresAt: 0 },
-        comboTimer: 0, lastTopSpeedAt: -99, swipeHintShown: false
+        tiltOn: false, tiltSteer: 0, tiltCalibration: null, combo: { count: 0, expiresAt: 0 },
+        comboTimer: 0, lastTopSpeedAt: -99, swipeHintShown: false,
+        steer: { dragId: null, dragLastX: 0, dragStartX: 0, dragTargetLane: 1, dragOffset: 0,
+          wheelId: null, wheelAngle: 0, wheelStartAngle: 0, wheelPointerAngle: 0, wheelShownAngle: 0,
+          tapId: null, tapDir: 0, hinted: {} },
+        arena: { joyId: null, joyBaseX: 0, joyBaseY: 0, joyVector: { x: 0, y: 0, magnitude: 0 },
+          aimId: null, aimLastX: 0, aimLastY: 0, aimTouching: false }
       };
       const perfState = { level: 0, ema: 0, lowTime: 0, highTime: 0, cooldown: 0, toastShown: false };
       const perfScales = [1, .75, .6, .5];
@@ -982,10 +1170,109 @@
         window.clearTimeout(mobileState.comboTimer);
         mobileState.comboTimer = window.setTimeout(() => { comboPopup.hidden = true; }, 1150);
       }
+      const steerModeMeta = {
+        buttons: { label: "🎮 BUTTONS", hint: "🎮 BUTTONS — hold ← → to steer" },
+        swipe: { label: "👆 SWIPE", hint: "👆 SWIPE — swipe left/right to change lane, up = nitro" },
+        drag: { label: "🖐 DRAG", hint: "🖐 DRAG — slide your finger to steer" },
+        wheel: { label: "🎡 WHEEL", hint: "🎡 WHEEL — drag the wheel to steer" },
+        tilt: { label: "📱 TILT", hint: "📱 TILT — tilt your phone to steer (centred now)" },
+        tap: { label: "👉 TAP SIDES", hint: "👉 TAP SIDES — hold left/right half of screen to steer" }
+      };
+      function updateSteerChip() {
+        steerChip.textContent = steerModeMeta[settings.steerMode].label;
+        steerChip.setAttribute("aria-label", `Steering mode ${settings.steerMode}. Tap to switch steering mode`);
+      }
+      function resetSteerInput() {
+        const steer = mobileState.steer;
+        if (steer.tapId !== null) { holdRelease("left", `tap:${steer.tapId}`); holdRelease("right", `tap:${steer.tapId}`); }
+        steer.dragId = null; steer.tapId = null; steer.tapDir = 0; steer.dragOffset = 0;
+        steer.wheelId = null;
+        const arena = mobileState.arena;
+        arena.joyId = null; arena.joyVector.x = 0; arena.joyVector.y = 0; arena.joyVector.magnitude = 0;
+        arena.aimId = null; arena.aimTouching = false;
+        arenaJoystick.hidden = true;
+      }
+      function applyControlLayout() {
+        panel.classList.toggle("left-hand", settings.leftHand);
+        panel.style.setProperty("--touch-btn-scale", touchButtonScale(settings.buttonSize));
+        panel.style.setProperty("--touch-btn-opacity", touchButtonOpacity(settings.buttonOpacity));
+        const active = panel.classList.contains("active");
+        const racing = steerModesApplicable.includes(currentMode);
+        const arena = arenaModes.includes(currentMode);
+        const fighter = currentMode === "fighter";
+        const hideArrows = isTouchDevice && active && ((racing && settings.steerMode !== "buttons") || (arena && settings.arenaMoveMode === "joystick"));
+        for (const button of document.querySelectorAll("[data-hold]")) {
+          const control = button.dataset.hold;
+          if (control === "left" || control === "right") button.hidden = hideArrows;
+          else if (control === "down") button.hidden = isTouchDevice && active && ((arena && settings.arenaMoveMode === "joystick") || (fighter && settings.fighterButtons));
+          else if (control === "up") button.hidden = isTouchDevice && active && arena && settings.arenaMoveMode === "joystick";
+          else if (control === "fire") button.hidden = isTouchDevice && active && fighter && settings.fighterButtons;
+        }
+        steerWheel.hidden = !(isTouchDevice && active && racing && settings.steerMode === "wheel");
+        fighterCluster.hidden = !(isTouchDevice && active && fighter && settings.fighterButtons);
+        bikeTrickButton.hidden = !(isTouchDevice && active && currentMode === "bike");
+        if (!arena || settings.arenaMoveMode !== "joystick") { mobileState.arena.joyId = null; mobileState.arena.joyVector.x = 0; mobileState.arena.joyVector.y = 0; mobileState.arena.joyVector.magnitude = 0; arenaJoystick.hidden = true; }
+        updateSteerChip();
+      }
+      function applyTouchSettings() { applyControlLayout(); }
+      const onTilt = event => {
+        const angle = screen.orientation && typeof screen.orientation.angle === "number" ? screen.orientation.angle : 0;
+        let raw = 0;
+        if (angle === 90) raw = -(event.beta || 0);
+        else if (angle === -90 || angle === 270) raw = event.beta || 0;
+        else raw = event.gamma || 0;
+        if (mobileState.tiltCalibration === null) mobileState.tiltCalibration = raw; // calibrate-on-enable: current angle = centre
+        mobileState.tiltSteer = tiltSteerValue(raw, mobileState.tiltCalibration, settings.tiltInvert);
+      };
+      function disableTilt() {
+        mobileState.tiltOn = false;
+        mobileState.tiltSteer = 0;
+        mobileState.tiltCalibration = null;
+        window.removeEventListener("deviceorientation", onTilt);
+      }
+      async function enableTilt() {
+        try {
+          if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+            const permission = await DeviceOrientationEvent.requestPermission();
+            if (permission !== "granted") return false;
+          }
+        } catch (error) { return false; }
+        mobileState.tiltCalibration = null;
+        mobileState.tiltSteer = 0;
+        mobileState.tiltOn = true;
+        window.addEventListener("deviceorientation", onTilt);
+        return true;
+      }
+      async function setSteerMode(mode, announce = true) {
+        if (!STEER_MODES.includes(mode)) mode = "buttons";
+        resetSteerInput();
+        if (mode === "tilt") {
+          const ok = await enableTilt();
+          if (!ok) {
+            disableTilt();
+            settings.steerMode = "buttons";
+            saveSettings(); updateSettingsUI(); applyControlLayout();
+            showToast("Tilt permission denied — back to 🎮 Buttons steering.");
+            return false;
+          }
+        } else disableTilt();
+        settings.steerMode = mode;
+        saveSettings();
+        updateSettingsUI();
+        applyControlLayout();
+        if (announce) {
+          const first = !mobileState.steer.hinted[mode];
+          mobileState.steer.hinted[mode] = true;
+          showToast(first ? steerModeMeta[mode].hint : `${steerModeMeta[mode].label} steering`);
+          sfx("click"); vibrate(12);
+        }
+        return true;
+      }
       function updateRotateHint() {
         const portrait = window.innerHeight > window.innerWidth;
         rotateHint.hidden = !(isTouchDevice && panel.classList.contains("active") && portrait && !mobileState.rotateDismissed);
-        tiltButton.hidden = !(isTouchDevice && panel.classList.contains("active") && racingModes.includes(currentMode));
+        steerChip.hidden = !(isTouchDevice && panel.classList.contains("active") && steerModesApplicable.includes(currentMode));
+        updateSteerChip();
       }
       async function syncWakeLock() {
         try {
@@ -2243,6 +2530,33 @@
         document.querySelector("#particles").checked = settings.particles;
         document.querySelector("#vibration").checked = settings.vibration;
         document.querySelector("#graphics-quality").value = settings.graphicsQuality;
+        document.querySelector("#steer-mode").value = settings.steerMode;
+        document.querySelector("#arena-move-mode").value = settings.arenaMoveMode;
+        for (const [key, id] of [["steerSensitivity", "steer-sensitivity"], ["aimSensitivity", "aim-sensitivity"], ["buttonSize", "button-size"], ["buttonOpacity", "button-opacity"]]) {
+          document.querySelector(`#${id}`).value = settings[key];
+          document.querySelector(`#${id}-value`).textContent = `${settings[key]}%`;
+        }
+        document.querySelector("#left-hand").checked = settings.leftHand;
+        document.querySelector("#tilt-invert").checked = settings.tiltInvert;
+        document.querySelector("#aim-assist").checked = settings.aimAssist;
+        document.querySelector("#auto-fire").checked = settings.autoFire;
+        document.querySelector("#fighter-buttons").checked = settings.fighterButtons;
+      }
+      function bindPercentSetting(id, key) {
+        document.querySelector(`#${id}`).addEventListener("input", event => {
+          settings[key] = Number(event.currentTarget.value);
+          document.querySelector(`#${id}-value`).textContent = `${settings[key]}%`;
+          saveSettings();
+          applyTouchSettings();
+        });
+      }
+      function bindToggleSetting(id, key, after) {
+        document.querySelector(`#${id}`).addEventListener("change", event => {
+          settings[key] = event.currentTarget.checked;
+          saveSettings();
+          applyTouchSettings();
+          if (after) after(settings[key]);
+        });
       }
       function bindVolumeSetting(id, key) {
         document.querySelector(`#${id}`).addEventListener("input", event => {
@@ -2271,6 +2585,21 @@
         saveSettings();
         if (settings.vibration) vibrate(25);
       });
+      document.querySelector("#steer-mode").addEventListener("change", event => { setSteerMode(event.currentTarget.value); });
+      document.querySelector("#arena-move-mode").addEventListener("change", event => {
+        settings.arenaMoveMode = ARENA_MOVE_MODES.includes(event.currentTarget.value) ? event.currentTarget.value : "buttons";
+        resetSteerInput(); saveSettings(); applyTouchSettings();
+        showToast(settings.arenaMoveMode === "joystick" ? "🕹 Joystick move — thumb stick + drag to aim" : "🎮 Arena buttons move");
+      });
+      bindPercentSetting("steer-sensitivity", "steerSensitivity");
+      bindPercentSetting("aim-sensitivity", "aimSensitivity");
+      bindPercentSetting("button-size", "buttonSize");
+      bindPercentSetting("button-opacity", "buttonOpacity");
+      bindToggleSetting("left-hand", "leftHand");
+      bindToggleSetting("tilt-invert", "tiltInvert", () => { mobileState.tiltCalibration = null; });
+      bindToggleSetting("aim-assist", "aimAssist");
+      bindToggleSetting("auto-fire", "autoFire");
+      bindToggleSetting("fighter-buttons", "fighterButtons");
       document.querySelector("#graphics-quality").addEventListener("change", event => {
         settings.graphicsQuality = event.currentTarget.value;
         perfState.level = 0; perfState.lowTime = 0; perfState.highTime = 0; perfState.cooldown = 2;
@@ -2279,12 +2608,16 @@
       });
       document.querySelector("#settings-reset").addEventListener("click", () => {
         settings = { ...defaultSettings };
+        disableTilt(); resetSteerInput();
         updateSettingsUI();
         saveSettings();
         applyAudioSettings();
+        applyTouchSettings();
         showToast("DEFAULT GAME SETTINGS RESTORED.");
       });
       updateSettingsUI();
+      applyTouchSettings();
+      if (settings.steerMode === "tilt") enableTilt().then(ok => { if (!ok) { settings.steerMode = "buttons"; saveSettings(); updateSettingsUI(); applyTouchSettings(); } });
       document.querySelector("#sound-toggle").addEventListener("click", event => {
         if (!soundOn) {
           try {
@@ -2543,7 +2876,7 @@
             : mode === "fighter"
               ? "A/D or ←/→ move · W/↑ jump · S/↓ crouch-block (hold back to block) · J punch · K kick · SPACE special (50 meter) · SHIFT dodge. Touch: ⚡ punch, swipe toward rival = kick/special, swipe away = dodge, tap = punch. Chain punch → punch → kick!"
             : mode === "bike"
-              ? "Hold ↑ to speed up. Press SPACE / ⚡ to jump, then hold ← or → in the air to spin. Land upright for a clean trick bonus."
+              ? "Hold ↑ to speed up. Press SPACE / ⚡ to jump, then hold ← or → in the air to spin. On touch, tap 🤸 for a backflip impulse. Land upright for a clean trick bonus."
               : mode === "tank"
                 ? "Drive with WASD or arrow keys. Aim with mouse/touch; hold SPACE / FIRE to shoot, R to reload. Use cover — enemy shells are real. Destroy 12 rival tanks."
                 : mode === "commando"
@@ -2562,6 +2895,8 @@
             : "<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows move &nbsp; Mouse aims &nbsp; <kbd>SPACE</kbd> fire";
         panel.classList.add("active");
         document.body.classList.add("game-is-open");
+        resetSteerInput();
+        applyControlLayout();
         mobileState.combo.count = 0;
         mobileState.combo.expiresAt = 0;
         setGameplayMode(true);
@@ -2591,9 +2926,9 @@
         enterMobileImmersive();
         syncWakeLock();
         updateRotateHint();
-        if (isTouchDevice && racingModes.includes(currentMode) && !mobileState.swipeHintShown) {
+        if (isTouchDevice && steerModesApplicable.includes(currentMode) && !mobileState.swipeHintShown) {
           mobileState.swipeHintShown = true;
-          showToast("👆 Swipe to steer · swipe up = nitro · tap sides to change lane");
+          showToast(steerModeMeta[settings.steerMode].hint + " · tap chip to switch");
         }
       }
       function recordGameResult(won) {
@@ -3522,6 +3857,50 @@
           changeTimer: rand(1.6, 4.2), indicator: 0, braking: false
         };
       }
+      function updateWheelSpring(dt) {
+        const steer = mobileState.steer;
+        if (settings.steerMode !== "wheel" || steer.wheelId !== null || steer.wheelAngle === 0) return;
+        steer.wheelAngle = damp(steer.wheelAngle, 0, 10, dt);
+        if (Math.abs(steer.wheelAngle) < .2) steer.wheelAngle = 0;
+        if (Math.abs(steer.wheelAngle - steer.wheelShownAngle) > .1) {
+          steer.wheelShownAngle = steer.wheelAngle;
+          steerWheelRotor.style.transform = `rotate(${steer.wheelAngle}deg)`;
+          steerWheel.setAttribute("aria-valuenow", String(Math.round(steer.wheelAngle)));
+        }
+      }
+      // One lane model for every touch steer mode; sensitivity capped online.
+      function steerLaneStep(lane, dt, baseRate, factor = 1) {
+        const steer = mobileState.steer;
+        const sens = steerSensitivityFactor(settings.steerSensitivity, currentMode);
+        let dir = 0, next = lane;
+        updateWheelSpring(dt);
+        if (isTouchDevice && settings.steerMode === "drag" && steer.dragId !== null) {
+          const maxStep = baseRate * sens * dt;
+          const step = clamp((steer.dragTargetLane - lane) * dampFactor(18, dt), -maxStep, maxStep);
+          next = clamp(lane + step, 0, 2); dir = Math.sign(step);
+        } else if (isTouchDevice && settings.steerMode === "wheel") {
+          const velocity = clamp(wheelLaneVelocity(steer.wheelAngle, settings.steerSensitivity, currentMode), -baseRate * sens, baseRate * sens);
+          next = clamp(lane + velocity * factor * dt, 0, 2); dir = Math.sign(velocity);
+        } else if (isTouchDevice && settings.steerMode === "tilt" && mobileState.tiltOn) {
+          const velocity = mobileState.tiltSteer * 2.6 * factor * sens;
+          next = clamp(lane + velocity * dt, 0, 2); dir = Math.sign(velocity);
+        } else if (isTouchDevice && settings.steerMode !== "swipe") {
+          const rate = baseRate * (settings.steerMode === "tap" ? sens : .8 + .2 * sens);
+          if (held.has("left")) { next = Math.max(0, lane - rate * dt); dir = -1; }
+          if (held.has("right")) { next = Math.min(2, next + rate * dt); dir = 1; }
+        }
+        steer.lastDir = dir;
+        return next;
+      }
+      function bikeSteerAnalog() {
+        const steer = mobileState.steer;
+        if (!isTouchDevice) return 0;
+        if (settings.steerMode === "drag" && steer.dragId !== null) return clamp(steer.dragOffset, -1, 1);
+        if (settings.steerMode === "wheel") return clamp(steer.wheelAngle / 120, -1, 1);
+        if (settings.steerMode === "tilt" && mobileState.tiltOn) return mobileState.tiltSteer;
+        if (settings.steerMode === "swipe") return 0;
+        return (held.has("right") ? 1 : 0) - (held.has("left") ? 1 : 0);
+      }
       function updateRoad(dt) {
         if (currentMode === "duo") {
           updateDuo(dt);
@@ -3588,13 +3967,13 @@
         game.isBoosting = boosting;
         // --- steering: speed-sensitive, grip- and damage-aware ---
         const steerRate = 3 * handling * (1.18 - clamp(game.speed / 2, 0, 1) * .42) * grip;
-        const steerLeft = keys.has("arrowleft") || keys.has("a") || held.has("left");
-        const steerRight = keys.has("arrowright") || keys.has("d") || held.has("right");
-        if (steerLeft) game.lane = Math.max(0, game.lane - steerRate * dt);
-        if (steerRight) game.lane = Math.min(2, game.lane + steerRate * dt);
-        if (mobileState.tiltOn && mobileState.tiltSteer !== 0) {
-          game.lane = clamp(game.lane + mobileState.tiltSteer * 2.6 * handling * grip * dt, 0, 2);
-        }
+        const keyLeft = keys.has("arrowleft") || keys.has("a");
+        const keyRight = keys.has("arrowright") || keys.has("d");
+        if (keyLeft) game.lane = Math.max(0, game.lane - steerRate * dt);
+        if (keyRight) game.lane = Math.min(2, game.lane + steerRate * dt);
+        game.lane = steerLaneStep(game.lane, dt, steerRate, handling * grip);
+        const steerLeft = keyLeft || mobileState.steer.lastDir < 0;
+        const steerRight = keyRight || mobileState.steer.lastDir > 0;
         if (game.health <= 1 && game.maxHealth > 1) game.lane = clamp(game.lane + Math.sin(game.elapsed * 7.3) * .14 * dt, 0, 2); // damaged wobble
         // edge scrape rumble + sparks
         if (((game.lane <= 0 && steerLeft) || (game.lane >= 2 && steerRight)) && game.speed > 1 && game.elapsed - game.scrapeAt > .35) {
@@ -3605,7 +3984,7 @@
           if (currentMode !== "race3d") spawnImpactParticles(W / 2 + (game.laneVisual - 1) * 185 + (game.lane <= 0 ? -34 : 34), 448);
         }
         // lateral grip: visual car slides/drifts behind the target lane, more in rain
-        game.laneVisual = damp(game.laneVisual, game.lane, 14 * grip, dt); // snappier + frame-rate independent
+        game.laneVisual = damp(game.laneVisual, game.lane, 14 * grip * (settings.steerMode === "swipe" ? steerSensitivityFactor(settings.steerSensitivity, currentMode) : 1), dt); // snappier + frame-rate independent
         if (Math.abs(game.lane - game.laneVisual) > .24 && game.speed > 1.05) spawnSmokeParticles(W / 2 + (game.laneVisual - 1) * 185, 478, 2);
         game.distance += dt * game.speed * 155;
         game.score += dt * game.speed * 10;
@@ -3700,8 +4079,9 @@
             if (!player.isBoosting) { sfx("nitro"); if (control.touch) vibrate(18); }
           } else player.nitro = Math.min(100, player.nitro + 13 * dt);
           player.isBoosting = boosting;
-          if (keys.has(control.left) || (control.touch && held.has("left"))) player.lane = Math.max(0, player.lane - 3 * dt);
-          if (keys.has(control.right) || (control.touch && held.has("right"))) player.lane = Math.min(2, player.lane + 3 * dt);
+          if (keys.has(control.left)) player.lane = Math.max(0, player.lane - 3 * dt);
+          if (keys.has(control.right)) player.lane = Math.min(2, player.lane + 3 * dt);
+          if (control.touch) player.lane = steerLaneStep(player.lane, dt, 3, 1);
           player.laneVisual = damp(player.laneVisual, player.lane, 14, dt);
           if (Math.abs(player.lane - player.laneVisual) > .28 && player.speed > 1.15) spawnSmokeParticles(W / 2 + (player.laneVisual - 1) * 185, 478, 1);
           player.distance += dt * player.speed * 155;
@@ -3786,7 +4166,9 @@
         game.suspY = clamp(game.suspY + game.suspVy * dt, -.4, 1.2);
         game.bikeSquash = clamp(game.suspY, 0, 1);
         game.tumble = Math.max(0, (game.tumble || 0) - dt);
-        const leanTarget = game.bikeHeight > 0 ? clamp(game.bikeAngularVel * .12, -.5, .5) : (keys.has("arrowright") || keys.has("d") ? .14 : keys.has("arrowleft") || keys.has("a") ? -.14 : 0);
+        updateWheelSpring(dt);
+        const bikeAnalog = clamp(((keys.has("arrowright") || keys.has("d")) ? 1 : 0) - ((keys.has("arrowleft") || keys.has("a")) ? 1 : 0) + bikeSteerAnalog(), -1, 1);
+        const leanTarget = game.bikeHeight > 0 ? clamp(game.bikeAngularVel * .12, -.5, .5) : bikeAnalog * .14;
         game.bikeLean = damp(game.bikeLean || 0, leanTarget, 7, dt);
         game.elapsed += dt;
         game.jumpCooldown = Math.max(0, (game.jumpCooldown || 0) - dt);
@@ -3803,8 +4185,7 @@
           game.bikeHeight += game.bikeVelocity * dt;
           game.bikeVelocity -= 900 * dt;
           // angular momentum: input accelerates rotation, tuck spins faster, momentum persists
-          if (keys.has("arrowright") || keys.has("d") || held.has("right")) game.bikeAngularVel = Math.min(7.5, game.bikeAngularVel + 11 * dt);
-          if (keys.has("arrowleft") || keys.has("a") || held.has("left")) game.bikeAngularVel = Math.max(-7.5, game.bikeAngularVel - 11 * dt);
+          if (bikeAnalog !== 0) game.bikeAngularVel = clamp(game.bikeAngularVel + bikeAnalog * 11 * steerSensitivityFactor(settings.steerSensitivity, currentMode) * dt, -7.5, 7.5);
           game.bikeAngularVel *= Math.max(0, 1 - dt * .12);
           game.bikeAngle += game.bikeAngularVel * dt;
           if (game.bikeHeight <= 0) {
@@ -3846,8 +4227,8 @@
           }
         } else {
           // wheelie balance on the ground: hold → to lift, ← to settle
-          const lift = keys.has("arrowright") || keys.has("d") || held.has("right");
-          const settle = keys.has("arrowleft") || keys.has("a") || held.has("left");
+          const lift = bikeAnalog > .25;
+          const settle = bikeAnalog < -.25;
           if (lift && game.speed > .75) game.bikeAngle = Math.max(-1.05, game.bikeAngle - dt * 1.15);
           else if (settle) game.bikeAngle = Math.min(0, game.bikeAngle + dt * 1.7);
           else game.bikeAngle = damp(game.bikeAngle, 0, 2.2, dt);
@@ -3941,7 +4322,8 @@
         game.ammo--;
         game.fireCooldown = currentMode === "tank" ? .42 : currentMode === "commando" ? .16 : .19;
         const spread = currentMode === "tank" ? .008 : spreadFor(game.moving, game.bloom);
-        const angle = game.angle + rand(-spread, spread);
+        const assisted = isTouchDevice && settings.aimAssist ? aimAssistAngle(game.angle, game, game.enemies) : game.angle;
+        const angle = assisted + rand(-spread, spread);
         game.bloom = Math.min(1, game.bloom + (currentMode === "commando" ? .16 : .1));
         game.noiseLevel = 1;
         const speed = currentMode === "tank" ? 440 : 620;
@@ -3987,7 +4369,11 @@
         if (keys.has("arrowright") || keys.has("d") || held.has("right")) dx++;
         if (keys.has("arrowup") || keys.has("w") || held.has("up")) dy--;
         if (keys.has("arrowdown") || keys.has("s") || held.has("down")) dy++;
-        game.moving = Boolean(dx || dy);
+        if (settings.arenaMoveMode === "joystick" && mobileState.arena.joyId !== null) {
+          dx += mobileState.arena.joyVector.x;
+          dy += mobileState.arena.joyVector.y;
+        }
+        game.moving = Math.hypot(dx, dy) > .12;
         game.recoil = Math.max(0, (game.recoil || 0) - dt * 9);
         game.muzzle = Math.max(0, (game.muzzle || 0) - dt);
         game.bloom = Math.max(0, game.bloom - dt * 2.4);
@@ -3999,9 +4385,10 @@
           if (game.reloadTimer <= 0) { game.ammo = game.magSize; game.bloom = 0; }
         }
         const length = Math.hypot(dx, dy) || 1;
+        const magnitude = Math.min(1, length);
         const speed = (currentMode === "tank" ? 150 : 190) / game.difficultyScale;
-        game.x = clamp(game.x + dx / length * speed * dt, 32, W - 32);
-        game.y = clamp(game.y + dy / length * speed * dt, 32, H - 32);
+        game.x = clamp(game.x + dx / length * magnitude * speed * dt, 32, W - 32);
+        game.y = clamp(game.y + dy / length * magnitude * speed * dt, 32, H - 32);
         pushOutOfCover(game, 20);
         game.angle = Math.atan2(pointer.y - game.y, pointer.x - game.x);
         if (game.turretAngle === undefined) game.turretAngle = game.angle;
@@ -4032,6 +4419,9 @@
           game.spawn = base / game.difficultyScale / (rageMode ? 1.25 : 1);
         }
         if (keys.has(" ") || held.has("fire")) shoot();
+        else if (settings.autoFire && mobileState.arena.aimTouching && isTouchDevice) {
+          if (aimTargetInCone(game.angle, game, game.enemies, .18)) shoot();
+        }
         // survivor shove (Shift): knockback + stun, control-safe extra
         if (currentMode === "zombie" && keys.has("shift") && game.shoveCooldown <= 0) {
           game.shoveCooldown = 1.2;
@@ -4402,15 +4792,16 @@
       function playerFighterInput(fight) {
         const pressed = key => keys.has(key) && !fight.prevKeys.has(key);
         const heldPressed = control => held.has(control) && !fight.prevHeld.has(control);
-        const input = { dir: 0, jump: false, crouch: false, punch: false, kick: false, special: false, dodge: false };
+        const input = { dir: 0, jump: false, crouch: false, punch: false, kick: false, special: false, dodge: false, block: false };
         if (keys.has("arrowleft") || keys.has("a") || held.has("left")) input.dir -= 1;
         if (keys.has("arrowright") || keys.has("d") || held.has("right")) input.dir += 1;
         input.crouch = keys.has("arrowdown") || keys.has("s") || held.has("down");
         input.jump = pressed("arrowup") || pressed("w") || heldPressed("up");
-        input.punch = pressed("j") || pressed("z") || heldPressed("fire") || (held.has("fire") && fighterCanAct(fight.player) && !fight.player.attack);
-        input.kick = pressed("k") || pressed("x");
-        input.special = pressed("l") || pressed("c") || pressed(" ");
+        input.punch = pressed("j") || pressed("z") || heldPressed("fire") || heldPressed("punch") || ((held.has("fire") || held.has("punch")) && fighterCanAct(fight.player) && !fight.player.attack);
+        input.kick = pressed("k") || pressed("x") || heldPressed("kick");
+        input.special = pressed("l") || pressed("c") || pressed(" ") || heldPressed("special");
         input.dodge = pressed("shift");
+        input.block = held.has("block");
         for (const action of fight.touchQueue) {
           const toward = fight.player.facing > 0 ? "right" : "left";
           const away = fight.player.facing > 0 ? "left" : "right";
@@ -4495,7 +4886,7 @@
         if (input.jump) fighterStartJump(f, input.dir);
         // stance / movement
         f.crouching = Boolean(input.crouch && grounded && fighterCanAct(f));
-        f.blocking = Boolean(grounded && fighterCanAct(f) && (input.crouch || input.dir === -f.facing) && fight.phase === "fight");
+        f.blocking = Boolean(grounded && fighterCanAct(f) && (input.crouch || input.block || input.dir === -f.facing) && fight.phase === "fight");
         f.walking = 0;
         if (grounded && fighterCanAct(f) && !f.blocking && !f.crouching && input.dir !== 0) {
           const back = input.dir === -f.facing;
@@ -4927,7 +5318,9 @@
         game = null;
         keys.clear();
         holdClearAll();
+        resetSteerInput();
         panel.classList.remove("active");
+        applyControlLayout();
         canvasWrap.classList.remove("is-3d");
         canvas.style.width = "";
         canvas.style.height = "";
@@ -5026,39 +5419,43 @@
         mobileState.rotateDismissed = true;
         updateRotateHint();
       });
-      const onTilt = event => {
-        const angle = screen.orientation && typeof screen.orientation.angle === "number" ? screen.orientation.angle : 0;
-        let tilt = 0;
-        if (angle === 90) tilt = -(event.beta || 0);
-        else if (angle === -90 || angle === 270) tilt = event.beta || 0;
-        else tilt = event.gamma || 0;
-        const dead = 4;
-        mobileState.tiltSteer = Math.abs(tilt) <= dead ? 0 : clamp((tilt - Math.sign(tilt) * dead) / 16, -1, 1);
-      };
-      tiltButton.addEventListener("click", async () => {
-        if (mobileState.tiltOn) {
-          mobileState.tiltOn = false;
-          mobileState.tiltSteer = 0;
-          window.removeEventListener("deviceorientation", onTilt);
-          tiltButton.textContent = "📱 TILT STEER OFF";
-          tiltButton.setAttribute("aria-pressed", "false");
-          return;
-        }
-        try {
-          if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
-            const permission = await DeviceOrientationEvent.requestPermission();
-            if (permission !== "granted") { showToast("Tilt permission denied — swipe steering still works."); return; }
-          }
-        } catch (error) {
-          showToast("Tilt steering is unavailable on this device.");
-          return;
-        }
-        mobileState.tiltOn = true;
-        window.addEventListener("deviceorientation", onTilt);
-        tiltButton.textContent = "📱 TILT STEER ON";
-        tiltButton.setAttribute("aria-pressed", "true");
-        showToast("📱 Tilt your phone to steer!");
+      steerChip.addEventListener("click", () => { setSteerMode(nextSteerMode(settings.steerMode)); });
+      bikeTrickButton.addEventListener("pointerdown", event => {
+        event.preventDefault();
+        if (!game || !game.running || currentMode !== "bike") return;
+        if (game.bikeHeight > 0) game.bikeAngularVel = clamp((game.bikeAngularVel || 0) - 3.1, -7.5, 7.5);
+        else { game.bikeVelocity = 430; game.bikeHeight = 1; game.bikeAngularVel = -2.7; game.jumpCooldown = .5; }
+        sfx("jump"); vibrate(18);
       });
+      bikeTrickButton.addEventListener("contextmenu", event => event.preventDefault());
+      // Steering wheel: drag around its centre, springs back on release.
+      const wheelPointerAngle = event => {
+        const rect = steerWheel.getBoundingClientRect();
+        return Math.atan2(event.clientY - (rect.top + rect.height / 2), event.clientX - (rect.left + rect.width / 2)) * 180 / Math.PI;
+      };
+      steerWheel.addEventListener("pointerdown", event => {
+        if (event.pointerType === "mouse" && !isTouchDevice) return;
+        event.preventDefault(); event.stopPropagation();
+        const steer = mobileState.steer;
+        steer.wheelId = event.pointerId;
+        steer.wheelStartAngle = steer.wheelAngle;
+        steer.wheelPointerAngle = wheelPointerAngle(event);
+        try { steerWheel.setPointerCapture(event.pointerId); } catch (error) { /* pointer already gone */ }
+      });
+      steerWheel.addEventListener("pointermove", event => {
+        const steer = mobileState.steer;
+        if (steer.wheelId !== event.pointerId) return;
+        event.preventDefault();
+        steer.wheelAngle = wheelAngleFromDrag(steer.wheelStartAngle, wheelPointerAngle(event) - steer.wheelPointerAngle);
+        steer.wheelShownAngle = steer.wheelAngle;
+        steerWheelRotor.style.transform = `rotate(${steer.wheelAngle}deg)`;
+        steerWheel.setAttribute("aria-valuenow", String(Math.round(steer.wheelAngle)));
+      }, { passive: false });
+      const endWheel = event => { if (mobileState.steer.wheelId === event.pointerId) mobileState.steer.wheelId = null; };
+      steerWheel.addEventListener("pointerup", endWheel);
+      steerWheel.addEventListener("pointercancel", endWheel);
+      steerWheel.addEventListener("lostpointercapture", endWheel);
+      steerWheel.addEventListener("contextmenu", event => event.preventDefault());
       let swipeStart = null;
       const swipeTimers = {};
       const pulseHold = (control, ms) => {
@@ -5073,15 +5470,97 @@
           else pulseHold(direction < 0 ? "left" : "right", 220);
           return;
         }
+        if (currentMode === "duo") {
+          const player = game.players[0];
+          player.lane = clamp(Math.round(player.lane) + direction, 0, 2);
+          return;
+        }
         game.lane = clamp(Math.round(game.lane) + direction, 0, 2);
       };
+      const arenaJoySide = event => {
+        const rect = canvasWrap.getBoundingClientRect();
+        const leftHalf = event.clientX < rect.left + rect.width / 2;
+        return settings.leftHand ? !leftHalf : leftHalf; // true = joystick side
+      };
       canvasWrap.addEventListener("pointerdown", event => {
-        if (!game || !game.running || !(racingModes.includes(currentMode) || currentMode === "fighter")) return;
+        if (!game || !game.running) return;
         if (event.pointerType === "mouse") return;
-        if (event.target.closest("button")) return;
+        if (event.target.closest("button") || event.target.closest(".steer-wheel")) return;
+        const steer = mobileState.steer, arena = mobileState.arena;
+        if (arenaModes.includes(currentMode)) {
+          if (settings.arenaMoveMode === "joystick" && arenaJoySide(event) && arena.joyId === null) {
+            const rect = canvasWrap.getBoundingClientRect();
+            arena.joyId = event.pointerId;
+            arena.joyBaseX = event.clientX; arena.joyBaseY = event.clientY;
+            arena.joyVector.x = 0; arena.joyVector.y = 0; arena.joyVector.magnitude = 0;
+            arenaJoystick.style.left = `${event.clientX - rect.left}px`;
+            arenaJoystick.style.top = `${event.clientY - rect.top}px`;
+            arenaJoystickKnob.style.transform = "translate(-50%,-50%)";
+            arenaJoystick.hidden = false;
+          } else if (arena.aimId === null) {
+            arena.aimId = event.pointerId;
+            arena.aimLastX = event.clientX; arena.aimLastY = event.clientY;
+            arena.aimTouching = true;
+            const rect = canvas.getBoundingClientRect();
+            pointer = { x: (event.clientX - rect.left) * W / rect.width, y: (event.clientY - rect.top) * H / rect.height };
+          }
+          return;
+        }
+        if (!(steerModesApplicable.includes(currentMode) || currentMode === "fighter")) return;
+        if (currentMode !== "fighter" && settings.steerMode === "drag" && steer.dragId === null) {
+          steer.dragId = event.pointerId;
+          steer.dragLastX = event.clientX; steer.dragStartX = event.clientX; steer.dragOffset = 0;
+          steer.dragTargetLane = currentMode === "duo" ? game.players[0].lane : game.lane;
+          return;
+        }
+        if (currentMode !== "fighter" && settings.steerMode === "tap" && steer.tapId === null) {
+          const rect = canvasWrap.getBoundingClientRect();
+          steer.tapId = event.pointerId;
+          steer.tapDir = event.clientX < rect.left + rect.width / 2 ? -1 : 1;
+          holdAdd(steer.tapDir < 0 ? "left" : "right", `tap:${event.pointerId}`);
+          return;
+        }
         swipeStart = { id: event.pointerId, x: event.clientX, y: event.clientY, at: performance.now() };
       });
       canvasWrap.addEventListener("pointermove", event => {
+        const steer = mobileState.steer, arena = mobileState.arena;
+        if (arena.joyId === event.pointerId) {
+          event.preventDefault();
+          const vector = joystickVector(event.clientX - arena.joyBaseX, event.clientY - arena.joyBaseY, 52 * touchButtonScale(settings.buttonSize));
+          arena.joyVector.x = vector.x; arena.joyVector.y = vector.y; arena.joyVector.magnitude = vector.magnitude;
+          const knobRange = 34 * touchButtonScale(settings.buttonSize);
+          arenaJoystickKnob.style.transform = `translate(calc(-50% + ${vector.x * knobRange}px), calc(-50% + ${vector.y * knobRange}px))`;
+          return;
+        }
+        if (arena.aimId === event.pointerId) {
+          event.preventDefault();
+          const rect = canvas.getBoundingClientRect();
+          const sens = clamp(settings.aimSensitivity, 50, 150) / 100;
+          pointer = {
+            x: clamp(pointer.x + (event.clientX - arena.aimLastX) * (W / rect.width) * sens, 0, W),
+            y: clamp(pointer.y + (event.clientY - arena.aimLastY) * (H / rect.height) * sens, 0, H)
+          };
+          arena.aimLastX = event.clientX; arena.aimLastY = event.clientY;
+          return;
+        }
+        if (steer.dragId === event.pointerId) {
+          event.preventDefault();
+          const rect = canvasWrap.getBoundingClientRect();
+          steer.dragTargetLane = clamp(steer.dragTargetLane + dragLaneDelta(event.clientX - steer.dragLastX, rect.width, settings.steerSensitivity, currentMode), 0, 2);
+          steer.dragOffset = clamp((event.clientX - steer.dragStartX) / 90, -1, 1);
+          steer.dragLastX = event.clientX;
+          return;
+        }
+        if (steer.tapId === event.pointerId) {
+          const rect = canvasWrap.getBoundingClientRect();
+          const dir = event.clientX < rect.left + rect.width / 2 ? -1 : 1;
+          if (dir !== steer.tapDir) {
+            holdRelease(steer.tapDir < 0 ? "left" : "right", `tap:${event.pointerId}`);
+            steer.tapDir = dir;
+            holdAdd(dir < 0 ? "left" : "right", `tap:${event.pointerId}`);
+          }
+          return;
+        }
         if (!swipeStart || event.pointerId !== swipeStart.id) return;
         const direction = swipeDirection(event.clientX - swipeStart.x, event.clientY - swipeStart.y);
         if (!direction) return;
@@ -5091,32 +5570,49 @@
           swipeStart = null;
           return;
         }
-        if (direction === "left") steerBy(-1);
-        else if (direction === "right") steerBy(1);
+        const horizontalSteers = settings.steerMode === "buttons" || settings.steerMode === "swipe" || currentMode === "bike";
+        if (direction === "left" && horizontalSteers) steerBy(-1);
+        else if (direction === "right" && horizontalSteers) steerBy(1);
         else if (direction === "up") pulseHold("fire", currentMode === "bike" ? 140 : 700);
         else if (direction === "down") pulseHold("down", 700);
         swipeStart = { id: event.pointerId, x: event.clientX, y: event.clientY, at: performance.now() };
       }, { passive: false });
       const endSwipe = event => {
+        const steer = mobileState.steer, arena = mobileState.arena;
+        if (arena.joyId === event.pointerId) {
+          arena.joyId = null; arena.joyVector.x = 0; arena.joyVector.y = 0; arena.joyVector.magnitude = 0;
+          arenaJoystick.hidden = true;
+          return;
+        }
+        if (arena.aimId === event.pointerId) { arena.aimId = null; arena.aimTouching = false; return; }
+        if (steer.dragId === event.pointerId) { steer.dragId = null; steer.dragOffset = 0; return; }
+        if (steer.tapId === event.pointerId) {
+          holdRelease("left", `tap:${event.pointerId}`); holdRelease("right", `tap:${event.pointerId}`);
+          steer.tapId = null; steer.tapDir = 0;
+          return;
+        }
         if (!swipeStart || event.pointerId !== swipeStart.id) return;
         const quick = performance.now() - swipeStart.at < 260;
         const still = Math.hypot(event.clientX - swipeStart.x, event.clientY - swipeStart.y) < 14;
         if (quick && still && game && game.running && currentMode === "fighter") {
           if (game.fight) game.fight.touchQueue.push("tap");
-        } else if (quick && still && game && game.running && racingModes.includes(currentMode)) {
+        } else if (quick && still && game && game.running && steerModesApplicable.includes(currentMode) && settings.steerMode === "buttons") {
           const rect = canvasWrap.getBoundingClientRect();
           steerBy(event.clientX < rect.left + rect.width / 2 ? -1 : 1);
         }
         swipeStart = null;
       };
       canvasWrap.addEventListener("pointerup", endSwipe);
-      canvasWrap.addEventListener("pointercancel", () => { swipeStart = null; });
+      canvasWrap.addEventListener("pointercancel", endSwipe);
       canvas.addEventListener("pointermove", event => {
+        if (event.pointerType !== "mouse" && arenaModes.includes(currentMode)) return; // touch aim handled relative above
         const rect = canvas.getBoundingClientRect();
         pointer = { x: (event.clientX - rect.left) * W / rect.width, y: (event.clientY - rect.top) * H / rect.height };
       });
       canvas.addEventListener("pointerdown", event => {
-        if (currentMode === "tank" || currentMode === "zombie" || currentMode === "commando") {
+        if (arenaModes.includes(currentMode)) {
+          if (event.pointerType !== "mouse" && settings.arenaMoveMode === "joystick" && arenaJoySide(event)) return;
+          if (event.pointerType !== "mouse" && settings.autoFire) return; // auto-fire handles shots; FIRE button still manual
           const rect = canvas.getBoundingClientRect();
           pointer = { x: (event.clientX - rect.left) * W / rect.width, y: (event.clientY - rect.top) * H / rect.height };
           try { canvas.setPointerCapture(event.pointerId); } catch (error) { /* pointer already gone */ }
@@ -5151,7 +5647,7 @@
         keys.add(key);
       });
       document.addEventListener("keyup", event => keys.delete(event.key.toLowerCase()));
-      window.addEventListener("blur", () => { keys.clear(); holdClearAll(); });
+      window.addEventListener("blur", () => { keys.clear(); holdClearAll(); resetSteerInput(); });
       document.addEventListener("visibilitychange", () => {
         if (document.hidden && game && game.running) document.querySelector("#pause-button").click();
         else if (!document.hidden) { lastFrame = performance.now(); syncWakeLock(); }

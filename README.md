@@ -73,3 +73,13 @@ Internal gameplay only — homepage, layout, branding, cards and buttons are unc
 ## Mobile smoothness pass
 
 Frame-rate-independent exponential damping for steering/speed/camera/AI smoothing (identical feel at 30/60/120Hz), physics substeps at low frame rates, multi-touch-safe held-button tracking (steer + nitro together), earlier swipe steering (24px), and long-press callout suppression. Phones default to the balanced graphics preset unless a quality was manually chosen; auto-performance now steps down faster (sustained <50fps for ~1.2s) through render scales 1/.75/.6/.5 with a ~1.6MP canvas backing budget and 1.5 DPR cap on touch. WebGL scene buffers/arrays are reused (no per-frame Float32Array or box-corner allocations), MSAA is off on touch, the 3D shader pre-warms on idle, HUD DOM nodes are reused and updated at ~12Hz only when values change, engine-audio parameters update at ~30Hz, canvas shadow blur is halved on touch and dropped when auto-perf steps down, and gradients are cached.
+
+## Phone control options
+
+Settings → touch controls (all saved on-device, old settings still load):
+
+- **Racing steer modes:** 🎮 Buttons (default), 👆 Swipe, 🖐 Drag (finger-follow lane), 🎡 Wheel (on-screen steering wheel, springs back), 📱 Tilt (calibrates to your holding angle; invert option), 👉 Tap sides (hold screen half). Tap the in-game steer chip (top-left) to switch mid-race. Steer sensitivity 50–150% (capped at 100% effective online for fairness), left-hand mode swaps touch sides.
+- **Arena (Tank/Commando/Zombie):** Buttons or floating 🕹 Joystick move (drag other side to aim), aim assist (default on, touch only), auto-fire when an enemy is in your aim cone while touching aim, aim sensitivity 50–150%.
+- **Last Fighter:** optional 👊 punch / 🦶 kick / ⚡ special / 🛡 block buttons (default on for touch); swipe/tap controls still work.
+- **Bike:** 🤸 trick button for a backflip impulse; drag/wheel/tilt lean and swipe tricks work too.
+- **Global:** touch button size 80–130% and opacity 40–100%.
