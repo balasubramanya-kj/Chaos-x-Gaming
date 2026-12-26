@@ -222,9 +222,9 @@
     .combo-popup {
       position: absolute; z-index: 6; top: 14%; left: 50%; transform: translateX(-50%);
       padding: 10px 22px; border: 1px solid rgba(212,255,53,.55); border-radius: 99px;
-      background: rgba(10,16,8,.72); color: var(--lime); font-size: clamp(18px, 4.5vw, 34px);
+      background: rgba(10,16,8,.84); color: var(--lime); font-size: clamp(18px, 4.5vw, 34px);
       font-weight: 1000; letter-spacing: .04em; white-space: nowrap; pointer-events: none;
-      text-shadow: 0 0 18px rgba(212,255,53,.65); backdrop-filter: blur(3px);
+      text-shadow: 0 0 18px rgba(212,255,53,.65);
     }
     .combo-popup[hidden] { display: none; }
     .combo-popup.pop { animation: combo-pop 1.1s cubic-bezier(.2, 1.5, .35, 1) both; }
@@ -237,8 +237,8 @@
     }
     .rotate-hint, .tilt-chip {
       position: absolute; z-index: 7; top: 10px; padding: 8px 13px; border-radius: 99px;
-      border: 1px solid rgba(255,255,255,.3); background: rgba(13,18,25,.78); color: #eef3f8;
-      font-size: 11px; font-weight: 900; cursor: pointer; backdrop-filter: blur(4px);
+      border: 1px solid rgba(255,255,255,.3); background: rgba(13,18,25,.88); color: #eef3f8;
+      font-size: 11px; font-weight: 900; cursor: pointer;
       -webkit-tap-highlight-color: transparent;
     }
     .rotate-hint { left: 50%; transform: translateX(-50%); white-space: nowrap; }
@@ -428,9 +428,10 @@
       .game-panel.active .touch-cluster { gap: 12px; }
       .game-panel.active .touch-btn {
         width: 64px; height: 64px; border-radius: 50%; font-size: 24px;
-        border: 1px solid rgba(255,255,255,.38); background: rgba(25,33,44,.52);
-        color: #f4f6fa; backdrop-filter: blur(4px); pointer-events: auto;
+        border: 1px solid rgba(255,255,255,.38); background: rgba(25,33,44,.66);
+        color: #f4f6fa; pointer-events: auto;
         -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+        -webkit-touch-callout: none; touch-action: none;
       }
       .game-panel.active .touch-btn:active { background: rgba(212,255,53,.85); color: #10130a; transform: scale(.94); }
       .game-panel.active .touch-btn.fire {
@@ -731,6 +732,18 @@
       const hud = document.querySelector("#hud");
       const keys = new Set();
       const held = new Set();
+      const heldSources = new Map();
+      function holdAdd(control, source) {
+        if (!heldSources.has(control)) heldSources.set(control, new Set());
+        heldSources.get(control).add(source);
+        held.add(control);
+      }
+      function holdRelease(control, source) {
+        const sources = heldSources.get(control);
+        if (sources) { sources.delete(source); if (sources.size) return; }
+        held.delete(control);
+      }
+      function holdClearAll() { held.clear(); heldSources.clear(); }
       const modes = {
         race3d: { name: "Neon Circuit 3D", icon: "🏁", goal: 2600 },
         race: { name: "Highway Rush", icon: "🏎️", goal: 2200 },
@@ -782,6 +795,9 @@
           graphicsQuality: Object.prototype.hasOwnProperty.call(graphicsPresets, saved.graphicsQuality) ? saved.graphicsQuality : defaultSettings.graphicsQuality
         };
       }
+      // Frame-rate-independent exponential damping: same feel at 30/60/120Hz.
+      function dampFactor(rate, dt) { return 1 - Math.exp(-rate * dt); }
+      function damp(current, target, rate, dt) { return current + (target - current) * dampFactor(rate, dt); }
       function nextCombo(state, nowSeconds) {
         if (nowSeconds > state.expiresAt) state.count = 0;
         state.count += 1;
@@ -791,20 +807,20 @@
       }
       function swipeDirection(dx, dy) {
         const ax = Math.abs(dx), ay = Math.abs(dy);
-        if (Math.max(ax, ay) < 42) return null;
+        if (Math.max(ax, ay) < 24) return null;
         if (ax > ay * 1.35) return dx > 0 ? "right" : "left";
         if (ay > ax * 1.35) return dy > 0 ? "down" : "up";
         return null;
       }
       function perfStep(state, fps, dt) {
         if (!(fps > 0) || !(dt > 0)) return null;
-        state.ema = state.ema > 0 ? state.ema + (fps - state.ema) * Math.min(1, dt * 2) : fps;
+        state.ema = state.ema > 0 ? damp(state.ema, fps, 2, dt) : fps;
         state.cooldown = Math.max(0, state.cooldown - dt);
-        if (state.ema < 45) { state.lowTime += dt; state.highTime = 0; }
+        if (state.ema < 50) { state.lowTime += dt; state.highTime = 0; }
         else if (state.ema > 57) { state.highTime += dt; state.lowTime = 0; }
         else { state.lowTime = Math.max(0, state.lowTime - dt); state.highTime = Math.max(0, state.highTime - dt); }
-        if (state.cooldown <= 0 && state.lowTime >= 2.5 && state.level < 2) {
-          state.level += 1; state.lowTime = 0; state.highTime = 0; state.cooldown = 4;
+        if (state.cooldown <= 0 && state.lowTime >= 1.2 && state.level < 3) {
+          state.level += 1; state.lowTime = 0; state.highTime = 0; state.cooldown = 2.5;
           return "down";
         }
         if (state.cooldown <= 0 && state.highTime >= 6 && state.level > 0) {
@@ -920,7 +936,12 @@
       const freshProfile = () => ({ name: "Racer", selectedCar: "neon", coins: 0, xp: 0, wins: 0, played: [], scores: {}, achievements: {}, dailyDate: "", loginDate: "" });
       function loadSettings() {
         try {
-          return normalizeSettings(JSON.parse(localStorage.getItem("chaos-x-settings-v1") || "null"));
+          const saved = JSON.parse(localStorage.getItem("chaos-x-settings-v1") || "null");
+          const loaded = normalizeSettings(saved);
+          // Phones start on the balanced preset unless the player chose a quality.
+          const choseQuality = saved && Object.prototype.hasOwnProperty.call(graphicsPresets, saved.graphicsQuality);
+          if (!choseQuality && window.matchMedia("(pointer: coarse)").matches) loaded.graphicsQuality = "medium";
+          return loaded;
         } catch (error) {
           console.error("Could not load CHAOS X game settings.", error);
           return { ...defaultSettings };
@@ -943,8 +964,8 @@
         comboTimer: 0, lastTopSpeedAt: -99, swipeHintShown: false
       };
       const perfState = { level: 0, ema: 0, lowTime: 0, highTime: 0, cooldown: 0, toastShown: false };
-      const perfScales = [1, .8, .65];
-      const perfParticleFactors = [1, .65, .4];
+      const perfScales = [1, .75, .6, .5];
+      const perfParticleFactors = [1, .65, .45, .3];
       function effectiveParticleLimit() {
         return Math.max(16, Math.floor(graphicsPresets[settings.graphicsQuality].particleLimit * perfParticleFactors[perfState.level]));
       }
@@ -1443,11 +1464,22 @@
         const box = target.getBoundingClientRect();
         const width = box.width || canvas.getBoundingClientRect().width || W;
         const height = box.height || canvas.getBoundingClientRect().height || H;
-        dpr = Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.75 : 2) * perfScales[perfState.level];
-        canvas.width = Math.max(1, Math.round(width * dpr));
-        canvas.height = Math.max(1, Math.round(height * dpr));
-        canvas3d.width = canvas.width;
-        canvas3d.height = canvas.height;
+        dpr = Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.5 : 2) * perfScales[perfState.level];
+        // Hard backing-store budget (~1.6MP) so big/high-DPR phones stay smooth.
+        const pixelBudget = 1600000;
+        if (width * height * dpr * dpr > pixelBudget) dpr = Math.sqrt(pixelBudget / (width * height));
+        const backingW = Math.max(1, Math.round(width * dpr));
+        const backingH = Math.max(1, Math.round(height * dpr));
+        // Resizing a canvas reallocates + clears it; skip when nothing changed
+        // (visualViewport fires often on mobile while the URL bar moves).
+        if (canvas.width !== backingW || canvas.height !== backingH) {
+          canvas.width = backingW;
+          canvas.height = backingH;
+        }
+        if (canvas3d.width !== backingW || canvas3d.height !== backingH) {
+          canvas3d.width = backingW;
+          canvas3d.height = backingH;
+        }
         ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
         if (webglRenderer) webglRenderer.gl.viewport(0, 0, canvas3d.width, canvas3d.height);
       }
@@ -1462,7 +1494,7 @@
 
       function init3DRenderer() {
         if (webglRenderer) return;
-        const gl = canvas3d.getContext("webgl", { antialias: true, alpha: false });
+        const gl = canvas3d.getContext("webgl", { antialias: !isTouchDevice, alpha: false, powerPreference: "high-performance" }); // MSAA is costly on phone GPUs; DPR scaling covers edges
         if (!gl) throw new Error("WebGL is unavailable. Enable hardware acceleration to play the 3D circuit.");
         const compileShader = (type, source) => {
           const shader = gl.createShader(type);
@@ -1502,79 +1534,88 @@
         gl.depthFunc(gl.LEQUAL);
         fitCanvas();
       }
+      const projectionMatrix3D = new Float32Array(16);
+      const viewMatrix3D = new Float32Array(16);
       function perspective3D(aspect, fovKick = 1) {
         const f = (1 / Math.tan(Math.PI / 6)) / fovKick;
         const near = .1;
         const far = 190;
-        return new Float32Array([
-          f / aspect, 0, 0, 0,
-          0, f, 0, 0,
-          0, 0, (far + near) / (near - far), -1,
-          0, 0, (2 * far * near) / (near - far), 0
-        ]);
+        const m = projectionMatrix3D;
+        m.fill(0);
+        m[0] = f / aspect; m[5] = f;
+        m[10] = (far + near) / (near - far); m[11] = -1;
+        m[14] = (2 * far * near) / (near - far);
+        return m;
       }
       function view3D(eye, center, roll = 0) {
-        const normalize = vector => {
-          const length = Math.hypot(vector[0], vector[1], vector[2]) || 1;
-          return [vector[0] / length, vector[1] / length, vector[2] / length];
-        };
-        const dot = (left, right) => left[0] * right[0] + left[1] * right[1] + left[2] * right[2];
-        const z = normalize([eye[0] - center[0], eye[1] - center[1], eye[2] - center[2]]);
-        let x = normalize([z[2], 0, -z[0]]);
-        let y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+        let zx = eye[0] - center[0], zy = eye[1] - center[1], zz = eye[2] - center[2];
+        const zLen = Math.hypot(zx, zy, zz) || 1; zx /= zLen; zy /= zLen; zz /= zLen;
+        let xx = zz, xy = 0, xz = -zx;
+        const xLen = Math.hypot(xx, xy, xz) || 1; xx /= xLen; xy /= xLen; xz /= xLen;
+        let yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
         if (roll) {
           const cos = Math.cos(roll), sin = Math.sin(roll);
-          const rolledX = [x[0] * cos + y[0] * sin, x[1] * cos + y[1] * sin, x[2] * cos + y[2] * sin];
-          y = [y[0] * cos - x[0] * sin, y[1] * cos - x[1] * sin, y[2] * cos - x[2] * sin];
-          x = rolledX;
+          const rx = xx * cos + yx * sin, ry = xy * cos + yy * sin, rz = xz * cos + yz * sin;
+          yx = yx * cos - xx * sin; yy = yy * cos - xy * sin; yz = yz * cos - xz * sin;
+          xx = rx; xy = ry; xz = rz;
         }
-        return new Float32Array([
-          x[0], y[0], z[0], 0,
-          x[1], y[1], z[1], 0,
-          x[2], y[2], z[2], 0,
-          -dot(x, eye), -dot(y, eye), -dot(z, eye), 1
-        ]);
+        const m = viewMatrix3D;
+        m[0] = xx; m[1] = yx; m[2] = zx; m[3] = 0;
+        m[4] = xy; m[5] = yy; m[6] = zy; m[7] = 0;
+        m[8] = xz; m[9] = yz; m[10] = zz; m[11] = 0;
+        m[12] = -(xx * eye[0] + xy * eye[1] + xz * eye[2]);
+        m[13] = -(yx * eye[0] + yy * eye[1] + yz * eye[2]);
+        m[14] = -(zx * eye[0] + zy * eye[1] + zz * eye[2]);
+        m[15] = 1;
+        return m;
       }
       const rgbCache3D = {};
       function rgb3D(color) {
         if (!rgbCache3D[color]) rgbCache3D[color] = [1, 3, 5].map(index => parseInt(color.slice(index, index + 2), 16) / 255);
         return rgbCache3D[color];
       }
-      function pushBoxFaces3D(vertices, corners, rgb, alpha, glow) {
-        const faces = [[4,0,3,7],[1,5,6,2],[5,4,7,6],[0,1,2,3],[3,2,6,7],[4,5,1,0]];
-        const shades = [.68, .72, .9, .6, 1, .5];
-        faces.forEach((face, faceIndex) => {
-          const shade = glow ? 1 : shades[faceIndex];
-          for (const index of [0, 1, 2, 0, 2, 3]) {
-            const corner = corners[face[index]];
-            vertices.push(corner[0], corner[1], corner[2],
-              Math.min(1, rgb[0] * shade), Math.min(1, rgb[1] * shade), Math.min(1, rgb[2] * shade), alpha, glow);
+      const BOX_FACES_3D = [[4,0,3,7],[1,5,6,2],[5,4,7,6],[0,1,2,3],[3,2,6,7],[4,5,1,0]];
+      const BOX_SHADES_3D = [.68, .72, .9, .6, 1, .5];
+      const BOX_TRI_ORDER_3D = [0, 1, 2, 0, 2, 3];
+      const BOX_SIGNS_3D = [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]];
+      const boxCorners3D = new Float32Array(24); // scratch, reused for every box
+      function pushBoxFaces3D(vertices, rgb, alpha, glow) {
+        const c = boxCorners3D;
+        for (let faceIndex = 0; faceIndex < 6; faceIndex++) {
+          const face = BOX_FACES_3D[faceIndex];
+          const shade = glow ? 1 : BOX_SHADES_3D[faceIndex];
+          const r = Math.min(1, rgb[0] * shade), g = Math.min(1, rgb[1] * shade), b = Math.min(1, rgb[2] * shade);
+          for (let k = 0; k < 6; k++) {
+            const idx = face[BOX_TRI_ORDER_3D[k]] * 3;
+            vertices.push(c[idx], c[idx + 1], c[idx + 2], r, g, b, alpha, glow);
           }
-        });
+        }
       }
       function addBox3D(vertices, x, y, z, width, height, depth, color, alpha = 1, glow = 0) {
-        const x0 = x - width / 2, x1 = x + width / 2;
-        const y0 = y - height / 2, y1 = y + height / 2;
-        const z0 = z - depth / 2, z1 = z + depth / 2;
-        pushBoxFaces3D(vertices, [
-          [x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],
-          [x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]
-        ], rgb3D(color), alpha, glow);
+        const c = boxCorners3D;
+        for (let i = 0; i < 8; i++) {
+          const sign = BOX_SIGNS_3D[i];
+          c[i * 3] = x + sign[0] * width / 2;
+          c[i * 3 + 1] = y + sign[1] * height / 2;
+          c[i * 3 + 2] = z + sign[2] * depth / 2;
+        }
+        pushBoxFaces3D(vertices, rgb3D(color), alpha, glow);
       }
       function addRotatedBox3D(vertices, x, y, z, width, height, depth, color, alpha, glow, rotX, rotY, rotZ) {
         const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
         const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
         const cosZ = Math.cos(rotZ), sinZ = Math.sin(rotZ);
-        const corners = [];
-        for (const [lx, ly, lz] of [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]]) {
-          let px = lx * width / 2, py = ly * height / 2, pz = lz * depth / 2;
+        const c = boxCorners3D;
+        for (let i = 0; i < 8; i++) {
+          const sign = BOX_SIGNS_3D[i];
+          let px = sign[0] * width / 2, py = sign[1] * height / 2, pz = sign[2] * depth / 2;
           // yaw (Y), then pitch (X), then roll (Z)
           let tx = px * cosY + pz * sinY, tz = -px * sinY + pz * cosY; px = tx; pz = tz;
           let ty = py * cosX - pz * sinX; tz = py * sinX + pz * cosX; py = ty; pz = tz;
           tx = px * cosZ - py * sinZ; ty = px * sinZ + py * cosZ; px = tx; py = ty;
-          corners.push([x + px, y + py, z + pz]);
+          c[i * 3] = x + px; c[i * 3 + 1] = y + py; c[i * 3 + 2] = z + pz;
         }
-        pushBoxFaces3D(vertices, corners, rgb3D(color), alpha, glow);
+        pushBoxFaces3D(vertices, rgb3D(color), alpha, glow);
       }
       function draw3DCar(vertices, glowVertices, x, z, color, scale = 1, anim = {}) {
         const bounce = anim.bounce || 0, roll = anim.roll || 0, pitch = anim.pitch || 0;
@@ -1658,6 +1699,14 @@
           part(.43, .01, -1.42, .4, .26, .1, "#fff1af", .55, 1, glowVertices);
         }
       }
+      const scene3D = { opaque: [], glow: [], alpha: [], upload: new Float32Array(1 << 15), capacity: 0 };
+      const stars3D = (() => {
+        const hash = n => { const value = Math.sin(n * 127.1) * 43758.5453; return value - Math.floor(value); };
+        return Array.from({ length: 96 }, (_, i) => ({
+          x: -62 + hash(i) * 124, y: 11 + hash(i + 500) * 30,
+          size: .14 + hash(i + 900) * .2, color: i % 5 ? "#dfeaff" : "#ffe9b8", phase: i * 1.7
+        }));
+      })();
       function drawRace3D() {
         if (!webglRenderer || !game) return;
         const { gl, program, buffer, position, color, alpha, glow, projection, view, fog } = webglRenderer;
@@ -1673,9 +1722,9 @@
         // --- smoothed animation state (no snapping) ---
         const rawLaneVel = dt > 0 ? (game.laneVisual - (game.prevLaneVisual === undefined ? game.laneVisual : game.prevLaneVisual)) / dt : 0;
         game.prevLaneVisual = game.laneVisual;
-        game.laneVel = (game.laneVel || 0) + (clamp(rawLaneVel, -4, 4) - (game.laneVel || 0)) * Math.min(1, dt * 9);
+        game.laneVel = damp(game.laneVel || 0, clamp(rawLaneVel, -4, 4), 9, dt);
         const laneVel = game.laneVel;
-        const ease = (current, target, rate) => current + (target - current) * Math.min(1, dt * rate);
+        const ease = (current, target, rate) => damp(current, target, rate, dt);
         game.carRoll = ease(game.carRoll || 0, clamp(laneVel * .13, -.24, .24), 7);
         game.carPitch = ease(game.carPitch || 0, game.explosion > 0 ? -.15 : game.isBoosting && running ? .08 : running && game.speed > .95 ? .028 : 0, 5);
         game.fovKick = ease(game.fovKick || 1, game.isBoosting && running ? 1.2 : 1, 3.4);
@@ -1704,7 +1753,7 @@
               spawn3D({ x: playerX + side * rand(2.6, 6.5), y: rand(.25, 2.6), z: rand(-34, 2), vx: 0, vy: 0, vz: rand(26, 40), life: .8, maxLife: .8, size: .045, depth: rand(1.8, 3.2), color: Math.random() < .6 ? "#8beaff" : "#ffffff", alpha: .55, additive: true, grav: 0 });
             }
           }
-          const rainRate = game.weather && game.weather.kind === "rain" ? 130 * game.weather.intensity : preset.glow * 1.5;
+          const rainRate = (game.weather && game.weather.kind === "rain" ? 130 * game.weather.intensity : preset.glow * 1.5) * perfParticleFactors[perfState.level];
           if (rainRate > 0) {
             game.rainAcc = (game.rainAcc || 0) + dt * rainRate;
             while (game.rainAcc >= 1) {
@@ -1737,21 +1786,25 @@
           }
         }
         if (game.explosion <= 0) game.explosionBurstDone = false;
-        for (let i = particles3D.length - 1; i >= 0; i--) {
+        let alive3D = 0;
+        for (let i = 0; i < particles3D.length; i++) {
           const particle = particles3D[i];
           particle.x += particle.vx * dt; particle.y += particle.vy * dt; particle.z += particle.vz * dt;
           particle.vy += (particle.grav || 0) * dt;
           particle.life -= dt;
-          if (particle.life <= 0 || particle.z > 12) particles3D.splice(i, 1);
+          if (particle.life > 0 && particle.z <= 12) particles3D[alive3D++] = particle;
         }
+        particles3D.length = alive3D;
         // --- scene ---
-        const scene = [], glowScene = [], alphaScene = [];
+        const scene = scene3D.opaque, glowScene = scene3D.glow, alphaScene = scene3D.alpha;
+        scene.length = 0; glowScene.length = 0; alphaScene.length = 0;
         const hash = n => { const value = Math.sin(n * 127.1) * 43758.5453; return value - Math.floor(value); };
         // stars + moon (glow pass, fog-resistant)
-        const starCount = preset.glow * 6;
+        const starCount = Math.min(stars3D.length, preset.glow * 6);
         for (let i = 0; i < starCount; i++) {
-          const twinkle = .45 + .55 * (.5 + .5 * Math.sin(t * 2.2 + i * 1.7));
-          addBox3D(glowScene, -62 + hash(i) * 124, 11 + hash(i + 500) * 30, -94, .14 + hash(i + 900) * .2, .14 + hash(i + 900) * .2, .1, i % 5 ? "#dfeaff" : "#ffe9b8", twinkle, 1);
+          const star = stars3D[i];
+          const twinkle = .45 + .55 * (.5 + .5 * Math.sin(t * 2.2 + star.phase));
+          addBox3D(glowScene, star.x, star.y, -94, star.size, star.size, .1, star.color, twinkle, 1);
         }
         if (preset.glow > 0) {
           addBox3D(glowScene, -19, 17, -95, 15, 15, .1, "#8fb8ff", .05, 1);
@@ -1866,7 +1919,19 @@
         gl.uniformMatrix4fv(view, false, view3D([game.camX + shake, 4.1 + bounce * 2.2, 9.2], [game.camLookX + shake * .5, .1, -12], game.camRoll));
         const drawPass = vertices => {
           if (!vertices.length) return;
-          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(vertices), gl.DYNAMIC_DRAW);
+          if (scene3D.upload.length < vertices.length) {
+            let size = scene3D.upload.length;
+            while (size < vertices.length) size *= 2;
+            scene3D.upload = new Float32Array(size);
+            scene3D.capacity = 0;
+          }
+          scene3D.upload.set(vertices);
+          if (scene3D.capacity < vertices.length) {
+            gl.bufferData(gl.ARRAY_BUFFER, scene3D.upload, gl.DYNAMIC_DRAW);
+            scene3D.capacity = scene3D.upload.length;
+          } else {
+            gl.bufferSubData(gl.ARRAY_BUFFER, 0, scene3D.upload.subarray(0, vertices.length));
+          }
           gl.enableVertexAttribArray(position);
           gl.vertexAttribPointer(position, 3, gl.FLOAT, false, 32, 0);
           gl.enableVertexAttribArray(color);
@@ -1982,8 +2047,12 @@
         }
         return audio;
       }
+      let lastAudioUpdateAt = 0;
       function updateAudio() {
         if (!audio) return;
+        const nowMs = performance.now();
+        if (nowMs - lastAudioUpdateAt < 33) return; // engine params don't need 60-120Hz
+        lastAudioUpdateAt = nowMs;
         let speed = 0;
         let boosting = false;
         const vehicleMode = ["race3d", "race", "chase", "online", "duo", "bike"].includes(currentMode);
@@ -2263,11 +2332,11 @@
         if (!game || game.running || game.over || game.elapsed > 0) return;
         const settings = difficultySettings[event.currentTarget.value];
         game.difficultyScale = settings.scale;
-        if (currentMode === "fighter") { updateHud(); return; }
+        if (currentMode === "fighter") { updateHud(true); return; }
         game.maxHealth = settings.lives;
         game.health = settings.lives;
         if (currentMode === "duo") game.players.forEach(player => { player.health = settings.lives; });
-        updateHud();
+        updateHud(true);
       });
       document.querySelector("#chaos-toggle").addEventListener("click", event => {
         chaosMode = !chaosMode;
@@ -2497,7 +2566,7 @@
         mobileState.combo.expiresAt = 0;
         setGameplayMode(true);
         fitCanvas();
-        updateHud();
+        updateHud(true);
         showMessage(begin ? "READY FOR ACTION?" : "READY?", begin ? `Mission: ${modes[mode].name}.` : "Jump into the action when you're ready.", "START GAME");
         homeButton.focus({ preventScroll: true });
         if (begin) beginGame();
@@ -2565,10 +2634,14 @@
         showMessage(resultText || (won ? "MISSION COMPLETE!" : "GAME OVER"), won ? `${modes[currentMode].name} cleared. Score: ${Math.floor(game.score)}. Coins and XP added to your profile.` : `Score: ${Math.floor(game.score)}. Your best run is saved locally.`, currentMode === "online" ? "REMATCH" : "PLAY AGAIN");
         document.querySelector("#pause-button").textContent = "Ⅱ PAUSE";
         document.querySelector("#difficulty").disabled = false;
-        updateHud();
+        updateHud(true);
       }
-      function updateHud() {
+      let hudCache = { key: "", values: [], strongs: [], at: 0 };
+      function updateHud(force = false) {
         if (!game) return;
+        const nowMs = performance.now();
+        if (!force && nowMs - hudCache.at < 80) return; // ~12Hz is plenty for numbers
+        hudCache.at = nowMs;
         const health = "♥".repeat(Math.max(0, game.health)) + "♡".repeat(Math.max(0, game.maxHealth - game.health));
         const damage = Math.round((1 - clamp(game.health / game.maxHealth, 0, 1)) * 100);
         const best = Math.floor(profile.scores[currentMode] || 0);
@@ -2612,15 +2685,29 @@
             ["BEST", best],
             ["SCORE", Math.floor(game.score)]
           ];
-        hud.replaceChildren(...details.map(([label, value, lime]) => {
-          const item = document.createElement("span");
-          item.className = "hud-item";
-          const strong = document.createElement("b");
-          if (lime) strong.className = "lime";
-          strong.textContent = value;
-          item.append(`${label} `, strong);
-          return item;
-        }));
+        const key = details.map(([label]) => label).join("|");
+        if (key !== hudCache.key) {
+          hudCache = { key, values: [], strongs: [], at: nowMs };
+          hud.replaceChildren(...details.map(([label, value, lime]) => {
+            const item = document.createElement("span");
+            item.className = "hud-item";
+            const strong = document.createElement("b");
+            if (lime) strong.className = "lime";
+            strong.textContent = value;
+            hudCache.values.push(String(value));
+            hudCache.strongs.push(strong);
+            item.append(`${label} `, strong);
+            return item;
+          }));
+          return;
+        }
+        details.forEach(([, value], index) => {
+          const text = String(value);
+          if (hudCache.values[index] !== text) {
+            hudCache.values[index] = text;
+            hudCache.strongs[index].textContent = text;
+          }
+        });
       }
 
       function spawnImpactParticles(x, y) {
@@ -2654,13 +2741,16 @@
       }
       function updateParticles(dt) {
         if (!game || game.particles.length === 0) return;
-        for (const particle of game.particles) {
+        let alive = 0;
+        for (let i = 0; i < game.particles.length; i++) {
+          const particle = game.particles[i];
           particle.x += particle.vx * dt;
           particle.y += particle.vy * dt;
           particle.vy += 150 * dt;
           particle.life -= dt;
+          if (particle.life > 0) game.particles[alive++] = particle;
         }
-        game.particles = game.particles.filter(particle => particle.life > 0);
+        game.particles.length = alive;
       }
       function drawParticles() {
         if (!settings.particles || !game || game.particles.length === 0) return;
@@ -2677,6 +2767,18 @@
         ctx.restore();
       }
 
+      const gradientCache = {};
+      function cachedGradient(key, make) {
+        if (!gradientCache[key]) gradientCache[key] = make();
+        return gradientCache[key];
+      }
+      function effectiveGlow() {
+        // Drop canvas shadow blur entirely once auto-perf steps down, and
+        // halve it on touch devices where it costs the most.
+        const glow = graphicsPresets[settings.graphicsQuality].glow;
+        if (perfState.level >= 1) return 0;
+        return isTouchDevice ? glow * .5 : glow;
+      }
       function roundedRect(x, y, w, h, r, color) {
         ctx.fillStyle = color;
         ctx.beginPath();
@@ -2687,12 +2789,16 @@
         const chase = currentMode === "chase";
         const quality = graphicsPresets[settings.graphicsQuality];
         const neon = chase ? "#ff694f" : "#57d8ff";
-        const sky = ctx.createLinearGradient(0, 0, 0, H);
-        sky.addColorStop(0, "#050811");
-        sky.addColorStop(.42, chase ? "#171426" : "#11182c");
-        sky.addColorStop(.56, chase ? "#351a2a" : "#24203a");
-        sky.addColorStop(.57, "#111725");
-        sky.addColorStop(1, "#070a12");
+        const glow = effectiveGlow();
+        const sky = cachedGradient(chase ? "roadSkyChase" : "roadSky", () => {
+          const gradient = ctx.createLinearGradient(0, 0, 0, H);
+          gradient.addColorStop(0, "#050811");
+          gradient.addColorStop(.42, chase ? "#171426" : "#11182c");
+          gradient.addColorStop(.56, chase ? "#351a2a" : "#24203a");
+          gradient.addColorStop(.57, "#111725");
+          gradient.addColorStop(1, "#070a12");
+          return gradient;
+        });
         ctx.fillStyle = sky;
         ctx.fillRect(0, 0, W, H);
         ctx.fillStyle = "#090e1b";
@@ -2710,10 +2816,13 @@
             for (let row = 0; row < 3; row++) ctx.fillRect(x + 7 + row * 10, horizon - height + 5 + (row % 2) * 5, 2, 2);
           }
         }
-        const road = ctx.createLinearGradient(0, horizon, 0, H);
-        road.addColorStop(0, "#202535");
-        road.addColorStop(.55, "#141a27");
-        road.addColorStop(1, "#10131c");
+        const road = cachedGradient("roadSurface", () => {
+          const gradient = ctx.createLinearGradient(0, horizon, 0, H);
+          gradient.addColorStop(0, "#202535");
+          gradient.addColorStop(.55, "#141a27");
+          gradient.addColorStop(1, "#10131c");
+          return gradient;
+        });
         ctx.fillStyle = road;
         ctx.beginPath();
         ctx.moveTo(W / 2 - roadTop / 2, horizon);
@@ -2725,7 +2834,7 @@
         ctx.save();
         ctx.strokeStyle = neon;
         ctx.shadowColor = neon;
-        ctx.shadowBlur = quality.glow;
+        ctx.shadowBlur = glow;
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.moveTo(W / 2 - roadTop / 2, horizon); ctx.lineTo(W / 2 - roadBottom / 2, H);
@@ -2746,7 +2855,7 @@
             ctx.strokeStyle = "rgba(207,244,255,.88)";
             ctx.lineWidth = 1.4 + t * 4;
             ctx.shadowColor = "#80dfff";
-            ctx.shadowBlur = quality.glow * .45;
+            ctx.shadowBlur = glow * .45;
             ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
           }
         }
@@ -2764,7 +2873,7 @@
           ctx.save();
           ctx.fillStyle = i % 2 ? "#57d8ff" : "#ff9b58";
           ctx.shadowColor = ctx.fillStyle;
-          ctx.shadowBlur = quality.glow;
+          ctx.shadowBlur = glow;
           ctx.beginPath(); ctx.arc(edge, y - poleHeight, size, 0, Math.PI * 2); ctx.fill();
           ctx.restore();
         }
@@ -2833,18 +2942,21 @@
           }
           ctx.globalAlpha = 1;
         }
-        const glow = graphicsPresets[settings.graphicsQuality].glow;
+        const glow = effectiveGlow();
         ctx.fillStyle = "#06080d";
         roundedRect(-30, -47, 60, 91, 13, "#06080d");
         for (const wheelX of [-27, 18]) {
           roundedRect(wheelX, -31, 10, 25, 3, "#05070b");
           roundedRect(wheelX, 15, 10, 25, 3, "#05070b");
         }
-        const body = ctx.createLinearGradient(-26, 0, 26, 0);
-        body.addColorStop(0, "#121722");
-        body.addColorStop(.22, color);
-        body.addColorStop(.78, color);
-        body.addColorStop(1, "#151a25");
+        const body = cachedGradient(`carBody:${color}`, () => {
+          const gradient = ctx.createLinearGradient(-26, 0, 26, 0);
+          gradient.addColorStop(0, "#121722");
+          gradient.addColorStop(.22, color);
+          gradient.addColorStop(.78, color);
+          gradient.addColorStop(1, "#151a25");
+          return gradient;
+        });
         ctx.shadowColor = color;
         ctx.shadowBlur = glow * .65;
         roundedRect(-24, -48, 48, 91, 12, body);
@@ -3083,7 +3195,7 @@
           if (pickup.life < 2 && Math.sin(game.elapsed * 12) < 0) continue;
           const bob = Math.sin(game.elapsed * 5 + pickup.x) * 3;
           ctx.save(); ctx.translate(pickup.x, pickup.y + bob);
-          ctx.shadowBlur = 14;
+          ctx.shadowBlur = effectiveGlow() * .9;
           if (pickup.kind === "health") {
             ctx.shadowColor = "#ff5d73";
             roundedRect(-11, -11, 22, 22, 5, "#f2f4f6");
@@ -3118,7 +3230,7 @@
         for (const bullet of game.enemyBullets || []) {
           if (bullet.kind === "acid") {
             ctx.fillStyle = "#8dff57";
-            ctx.shadowColor = "#57ff2e"; ctx.shadowBlur = 12;
+            ctx.shadowColor = "#57ff2e"; ctx.shadowBlur = effectiveGlow() * .75;
             ctx.beginPath(); ctx.arc(bullet.x, bullet.y, 6 + Math.sin(game.elapsed * 18) * 1.4, 0, Math.PI * 2); ctx.fill();
             ctx.shadowBlur = 0;
           } else {
@@ -3178,7 +3290,7 @@
         if (!game.muzzle || game.muzzle <= 0) return;
         ctx.save(); ctx.translate(x, y);
         ctx.fillStyle = "#fff3a6";
-        ctx.shadowColor = "#ffb13b"; ctx.shadowBlur = 14;
+        ctx.shadowColor = "#ffb13b"; ctx.shadowBlur = effectiveGlow() * .9;
         ctx.beginPath();
         for (let point = 0; point < 8; point++) {
           const radius = point % 2 ? 4 : 13;
@@ -3428,7 +3540,7 @@
           const weather = game.weather;
           weather.timer -= dt;
           const targetIntensity = weather.kind === "clear" ? 0 : 1;
-          weather.intensity += (targetIntensity - weather.intensity) * Math.min(1, dt * .55);
+          weather.intensity = damp(weather.intensity, targetIntensity, .55, dt);
           grip = 1 - (1 - (weather.kind === "rain" ? .82 : weather.kind === "fog" ? .92 : 1)) * weather.intensity;
           weather.lightning = Math.max(0, weather.lightning - dt * 2.6);
           if (weather.thunderIn > 0) { weather.thunderIn -= dt; if (weather.thunderIn <= 0) sfx("thunder"); }
@@ -3455,7 +3567,7 @@
         } else {
           const gear = gearForSpeed(game.speed);
           const accelRate = boosting ? 2.1 : braking ? 3.4 : accelerating ? Math.max(.55, 1.75 - gear * .17) : .75;
-          game.speed += (targetSpeed - game.speed) * Math.min(1, dt * accelRate);
+          game.speed = damp(game.speed, targetSpeed, accelRate, dt);
           const newGear = gearForSpeed(game.speed);
           if (newGear !== game.gear) {
             if (newGear > game.gear && accelerating) { sfx("shift"); game.speed *= .992; } // shift dip
@@ -3493,7 +3605,7 @@
           if (currentMode !== "race3d") spawnImpactParticles(W / 2 + (game.laneVisual - 1) * 185 + (game.lane <= 0 ? -34 : 34), 448);
         }
         // lateral grip: visual car slides/drifts behind the target lane, more in rain
-        game.laneVisual += (game.lane - game.laneVisual) * Math.min(1, dt * 12 * grip);
+        game.laneVisual = damp(game.laneVisual, game.lane, 14 * grip, dt); // snappier + frame-rate independent
         if (Math.abs(game.lane - game.laneVisual) > .24 && game.speed > 1.05) spawnSmokeParticles(W / 2 + (game.laneVisual - 1) * 185, 478, 2);
         game.distance += dt * game.speed * 155;
         game.score += dt * game.speed * 10;
@@ -3508,7 +3620,7 @@
           if (obstacle.kind === "car") {
             obstacle.braking = obstacle.z > .5 && obstacle.z < .84 && Math.abs(obstacle.lane - game.lane) < .55 && game.speed > obstacle.ownSpeed + .25;
             const cruise = obstacle.vehicle === "truck" ? .4 : obstacle.vehicle === "sports" ? .76 : .6;
-            obstacle.ownSpeed += ((obstacle.braking ? cruise * .55 : cruise) - obstacle.ownSpeed) * Math.min(1, dt * (obstacle.braking ? 2.4 : .5));
+            obstacle.ownSpeed = damp(obstacle.ownSpeed, obstacle.braking ? cruise * .55 : cruise, obstacle.braking ? 2.4 : .5, dt);
             if (obstacle.laneTarget === null && obstacle.z > .12 && obstacle.z < .68) {
               obstacle.changeTimer -= dt;
               if (obstacle.changeTimer <= 0) {
@@ -3590,7 +3702,7 @@
           player.isBoosting = boosting;
           if (keys.has(control.left) || (control.touch && held.has("left"))) player.lane = Math.max(0, player.lane - 3 * dt);
           if (keys.has(control.right) || (control.touch && held.has("right"))) player.lane = Math.min(2, player.lane + 3 * dt);
-          player.laneVisual += (player.lane - player.laneVisual) * Math.min(1, dt * 12);
+          player.laneVisual = damp(player.laneVisual, player.lane, 14, dt);
           if (Math.abs(player.lane - player.laneVisual) > .28 && player.speed > 1.15) spawnSmokeParticles(W / 2 + (player.laneVisual - 1) * 185, 478, 1);
           player.distance += dt * player.speed * 155;
           player.score += dt * player.speed * 10;
@@ -3661,7 +3773,7 @@
         const braking = keys.has("arrowdown") || keys.has("s") || held.has("down");
         const boosting = keys.has("n") && game.nitro > 0;
         const targetSpeed = boosting ? 1.75 * (rageMode ? 1.18 : 1) : braking ? .52 : (accelerating ? 1.3 : .9) * (rageMode ? 1.18 : 1);
-        game.speed += (targetSpeed - game.speed) * Math.min(1, dt * (boosting ? 2 : braking ? 3.2 : 1.5));
+        game.speed = damp(game.speed, targetSpeed, boosting ? 2 : braking ? 3.2 : 1.5, dt);
         if (boosting) {
           game.nitro = Math.max(0, game.nitro - 38 * dt);
           if (!game.isBoosting) { sfx("nitro"); vibrate(18); }
@@ -3675,7 +3787,7 @@
         game.bikeSquash = clamp(game.suspY, 0, 1);
         game.tumble = Math.max(0, (game.tumble || 0) - dt);
         const leanTarget = game.bikeHeight > 0 ? clamp(game.bikeAngularVel * .12, -.5, .5) : (keys.has("arrowright") || keys.has("d") ? .14 : keys.has("arrowleft") || keys.has("a") ? -.14 : 0);
-        game.bikeLean = (game.bikeLean || 0) + (leanTarget - (game.bikeLean || 0)) * Math.min(1, dt * 7);
+        game.bikeLean = damp(game.bikeLean || 0, leanTarget, 7, dt);
         game.elapsed += dt;
         game.jumpCooldown = Math.max(0, (game.jumpCooldown || 0) - dt);
         const jumpPressed = keys.has(" ") || held.has("fire");
@@ -3738,7 +3850,7 @@
           const settle = keys.has("arrowleft") || keys.has("a") || held.has("left");
           if (lift && game.speed > .75) game.bikeAngle = Math.max(-1.05, game.bikeAngle - dt * 1.15);
           else if (settle) game.bikeAngle = Math.min(0, game.bikeAngle + dt * 1.7);
-          else game.bikeAngle += (0 - game.bikeAngle) * Math.min(1, dt * 2.2);
+          else game.bikeAngle = damp(game.bikeAngle, 0, 2.2, dt);
           if (game.bikeAngle < -.18 && game.bikeAngle > -.62) {
             game.wheelieTime += dt;
             game.score += dt * 55;
@@ -3896,7 +4008,7 @@
         let angleDiff = game.angle - game.turretAngle;
         while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
         while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
-        game.turretAngle += angleDiff * Math.min(1, dt * (currentMode === "tank" ? 5.5 : 14));
+        game.turretAngle += angleDiff * dampFactor(currentMode === "tank" ? 5.5 : 14, dt);
         game.elapsed += dt;
         game.spawn -= dt;
         game.fireCooldown -= dt;
@@ -4390,7 +4502,7 @@
           f.vx = input.dir * (back ? 225 : 272);
           f.walking = input.dir;
         } else if (grounded && f.dodgeT <= 0 && !(f.attack && f.attack.move === "special")) {
-          f.vx -= f.vx * Math.min(1, dt * (f.stunT > 0 || f.downT > 0 ? 5 : 14));
+          f.vx -= f.vx * dampFactor(f.stunT > 0 || f.downT > 0 ? 5 : 14, dt);
           if (Math.abs(f.vx) < 4) f.vx = 0;
         }
         if (f.dodgeT > 0) {
@@ -4404,7 +4516,7 @@
           a.t += dt;
           if (a.move === "special" && a.t >= a.startup && a.t < a.startup + a.def.active) f.vx = f.facing * 640;
           else if (grounded && (a.move === "punch" || a.move === "kick" || a.move === "crouchPunch") && a.t < a.startup + a.def.active) f.vx = f.facing * (a.move === "kick" ? 125 : 95);
-          else if (a.move === "special" && grounded) f.vx -= f.vx * Math.min(1, dt * 10);
+          else if (a.move === "special" && grounded) f.vx -= f.vx * dampFactor(10, dt);
           if (a.t >= a.startup + a.def.active + a.def.recover) {
             const buffered = f.buffered;
             const chainFast = (a.move === "punch" && buffered === "punch" && f.chainStep < 2) || (a.move === "punch" && buffered === "kick" && f.chainStep >= 1);
@@ -4658,7 +4770,7 @@
         // neon sign
         ctx.save();
         ctx.font = "1000 30px system-ui"; ctx.textAlign = "center";
-        ctx.shadowColor = "#ff4d8d"; ctx.shadowBlur = 18;
+        ctx.shadowColor = "#ff4d8d"; ctx.shadowBlur = effectiveGlow();
         ctx.fillStyle = "#ffd7ea"; ctx.fillText("CHAOS X", 480, 118);
         ctx.restore();
         // lantern strings
@@ -4758,7 +4870,7 @@
           ctx.save();
           ctx.translate(W / 2, 248); ctx.scale(pop, pop);
           ctx.font = "1000 64px system-ui"; ctx.textAlign = "center";
-          ctx.shadowColor = "rgba(0,0,0,.7)"; ctx.shadowBlur = 16;
+          ctx.shadowColor = "rgba(0,0,0,.7)"; ctx.shadowBlur = effectiveGlow();
           ctx.fillStyle = fight.announce.includes("K.O") ? "#ff6338" : "#fff";
           ctx.fillText(fight.announce, 0, 0);
           ctx.restore();
@@ -4766,7 +4878,7 @@
       }
       function frame(now) {
         const rawDt = Math.max(0, (now - lastFrame) / 1000);
-        const dt = Math.min(.04, rawDt);
+        const dt = Math.min(.05, rawDt);
         lastFrame = now;
         if (game && game.running && rawDt > 0 && rawDt < .5) {
           const action = perfStep(perfState, 1 / rawDt, rawDt);
@@ -4781,10 +4893,16 @@
         if (game && game.running && game.hitStop > 0) {
           game.hitStop = Math.max(0, game.hitStop - rawDt); // micro freeze on kill
         } else if (game && game.running) {
-          if (["race3d", "race", "chase", "online", "duo"].includes(currentMode)) updateRoad(dt);
-          else if (currentMode === "bike") updateBike(dt);
-          else if (currentMode === "fighter") updateFighter(dt);
-          else updateArena(dt);
+          // Substep at low frame rates so movement/collisions stay stable
+          // instead of tunneling or slow-motion; 120Hz phones get small dt.
+          const steps = dt > .021 ? Math.min(3, Math.ceil(dt / .017)) : 1;
+          const stepDt = dt / steps;
+          for (let step = 0; step < steps && game.running; step++) {
+            if (["race3d", "race", "chase", "online", "duo"].includes(currentMode)) updateRoad(stepDt);
+            else if (currentMode === "bike") updateBike(stepDt);
+            else if (currentMode === "fighter") updateFighter(stepDt);
+            else updateArena(stepDt);
+          }
           sendOnlineState(now);
           updateHud();
         } else if (game && game.over) {
@@ -4794,16 +4912,21 @@
         }
         updateParticles(dt);
         updateAudio();
-        draw();
+        // While paused / on the start message, half-rate redraw is plenty on phones.
+        frame.tick = (frame.tick || 0) + 1;
+        if (!game || game.running || !isTouchDevice || frame.tick % 2 === 0) draw();
         requestAnimationFrame(frame);
       }
       requestAnimationFrame(frame);
+      if ("requestIdleCallback" in window) {
+        window.requestIdleCallback(() => { try { init3DRenderer(); } catch (error) { /* 3D unavailable; race3d start will surface it */ } }, { timeout: 4000 });
+      }
 
       function closeGameScreen(target = "#top") {
         if (game) game.running = false;
         game = null;
         keys.clear();
-        held.clear();
+        holdClearAll();
         panel.classList.remove("active");
         canvasWrap.classList.remove("is-3d");
         canvas.style.width = "";
@@ -4939,9 +5062,9 @@
       let swipeStart = null;
       const swipeTimers = {};
       const pulseHold = (control, ms) => {
-        held.add(control);
+        holdAdd(control, "swipe");
         window.clearTimeout(swipeTimers[control]);
-        swipeTimers[control] = window.setTimeout(() => held.delete(control), ms);
+        swipeTimers[control] = window.setTimeout(() => holdRelease(control, "swipe"), ms);
       };
       const steerBy = direction => {
         if (!game || !game.running) return;
@@ -4996,20 +5119,26 @@
         if (currentMode === "tank" || currentMode === "zombie" || currentMode === "commando") {
           const rect = canvas.getBoundingClientRect();
           pointer = { x: (event.clientX - rect.left) * W / rect.width, y: (event.clientY - rect.top) * H / rect.height };
-          canvas.setPointerCapture(event.pointerId);
-          held.add("fire");
+          try { canvas.setPointerCapture(event.pointerId); } catch (error) { /* pointer already gone */ }
+          holdAdd("fire", `canvas:${event.pointerId}`);
         }
       });
-      canvas.addEventListener("pointerup", () => held.delete("fire"));
-      canvas.addEventListener("pointercancel", () => held.delete("fire"));
+      canvas.addEventListener("pointerup", event => holdRelease("fire", `canvas:${event.pointerId}`));
+      canvas.addEventListener("pointercancel", event => holdRelease("fire", `canvas:${event.pointerId}`));
       document.querySelectorAll("[data-hold]").forEach(button => {
         const control = button.dataset.hold;
-        button.addEventListener("pointerdown", event => { event.preventDefault(); held.add(control); button.setPointerCapture(event.pointerId); });
-        const release = () => held.delete(control);
+        button.addEventListener("pointerdown", event => {
+          event.preventDefault();
+          holdAdd(control, `btn:${event.pointerId}`);
+          try { button.setPointerCapture(event.pointerId); } catch (error) { /* pointer already gone */ }
+        });
+        const release = event => holdRelease(control, `btn:${event.pointerId}`);
         button.addEventListener("pointerup", release);
         button.addEventListener("pointercancel", release);
         button.addEventListener("lostpointercapture", release);
+        button.addEventListener("contextmenu", event => event.preventDefault());
       });
+      canvasWrap.addEventListener("contextmenu", event => { if (game && game.running) event.preventDefault(); });
       document.addEventListener("keydown", event => {
         const key = event.key.toLowerCase();
         if (key === "escape" && game && game.running) {
@@ -5022,7 +5151,7 @@
         keys.add(key);
       });
       document.addEventListener("keyup", event => keys.delete(event.key.toLowerCase()));
-      window.addEventListener("blur", () => { keys.clear(); held.clear(); });
+      window.addEventListener("blur", () => { keys.clear(); holdClearAll(); });
       document.addEventListener("visibilitychange", () => {
         if (document.hidden && game && game.running) document.querySelector("#pause-button").click();
         else if (!document.hidden) { lastFrame = performance.now(); syncWakeLock(); }
