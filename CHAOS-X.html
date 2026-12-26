@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#090b10">
   <meta name="description" content="CHAOS X: seven arcade games, WebGL 3D night racing, a custom car garage, and online multiplayer.">
   <meta name="mobile-web-app-capable" content="yes">
@@ -218,6 +218,33 @@
     }
     .touch-btn:active { background: var(--lime); color: #10130a; }
     .touch-btn.fire { width: 66px; color: var(--orange); }
+    .touch-cluster { display: flex; align-items: flex-end; gap: 9px; }
+    .combo-popup {
+      position: absolute; z-index: 6; top: 14%; left: 50%; transform: translateX(-50%);
+      padding: 10px 22px; border: 1px solid rgba(212,255,53,.55); border-radius: 99px;
+      background: rgba(10,16,8,.72); color: var(--lime); font-size: clamp(18px, 4.5vw, 34px);
+      font-weight: 1000; letter-spacing: .04em; white-space: nowrap; pointer-events: none;
+      text-shadow: 0 0 18px rgba(212,255,53,.65); backdrop-filter: blur(3px);
+    }
+    .combo-popup[hidden] { display: none; }
+    .combo-popup.pop { animation: combo-pop 1.1s cubic-bezier(.2, 1.5, .35, 1) both; }
+    @keyframes combo-pop {
+      0% { opacity: 0; transform: translateX(-50%) scale(.55) rotate(-3deg); }
+      18% { opacity: 1; transform: translateX(-50%) scale(1.14) rotate(1deg); }
+      32% { transform: translateX(-50%) scale(1); }
+      78% { opacity: 1; }
+      100% { opacity: 0; transform: translateX(-50%) translateY(-16px) scale(.96); }
+    }
+    .rotate-hint, .tilt-chip {
+      position: absolute; z-index: 7; top: 10px; padding: 8px 13px; border-radius: 99px;
+      border: 1px solid rgba(255,255,255,.3); background: rgba(13,18,25,.78); color: #eef3f8;
+      font-size: 11px; font-weight: 900; cursor: pointer; backdrop-filter: blur(4px);
+      -webkit-tap-highlight-color: transparent;
+    }
+    .rotate-hint { left: 50%; transform: translateX(-50%); white-space: nowrap; }
+    .tilt-chip { left: 10px; top: 52px; }
+    .tilt-chip[aria-pressed="true"] { border-color: var(--lime); color: var(--lime); }
+    .rotate-hint[hidden], .tilt-chip[hidden] { display: none; }
     .tips { margin: 18px 0 0; padding: 14px 16px; border-left: 2px solid var(--lime); background: #111720; color: #aeb8c4; font-size: 12px; line-height: 1.6; }
     .platform-grid { display: grid; grid-template-columns: 1.05fr 1fr 1fr; gap: 14px; }
     .platform-card { border: 1px solid var(--line); border-radius: 14px; background: linear-gradient(145deg, #171e28, #11161e); padding: 18px; min-width: 0; }
@@ -370,6 +397,57 @@
     @media (max-width: 360px) {
       .header-right { gap: 3px; }
     }
+    @media (pointer: coarse) {
+      body.game-is-open { overscroll-behavior: none; }
+      .game-panel.active {
+        padding: calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
+        overflow: hidden; touch-action: none; overscroll-behavior: none;
+      }
+      .game-panel.active .game-heading { padding-bottom: 8px; }
+      .game-panel.active .game-title { font-size: 15px; }
+      .game-panel.active .game-actions .small-button { padding: 8px 9px; font-size: 10px; }
+      .game-panel.active .difficulty-select { max-width: 74px; padding: 7px 4px; font-size: 9px; }
+      .game-panel.active .hud {
+        flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; touch-action: pan-x;
+        margin: 8px 0 6px; gap: 5px;
+      }
+      .game-panel.active .hud::-webkit-scrollbar { display: none; }
+      .game-panel.active .hud-item { flex: 0 0 auto; padding: 5px 8px; font-size: 10px; }
+      .game-panel.active .canvas-wrap { flex: 1 1 auto; min-height: 0; width: 100%; }
+      .game-panel.active canvas { max-width: 100%; }
+      .game-panel.active .controls {
+        position: absolute; z-index: 5; left: 0; right: 0;
+        bottom: calc(12px + env(safe-area-inset-bottom));
+        padding: 0 calc(14px + env(safe-area-inset-right)) 0 calc(14px + env(safe-area-inset-left));
+        pointer-events: none;
+      }
+      .game-panel.active .desktop-help { display: none; }
+      .game-panel.active .touch-controls {
+        display: flex; width: 100%; justify-content: space-between; align-items: flex-end;
+      }
+      .game-panel.active .touch-cluster { gap: 12px; }
+      .game-panel.active .touch-btn {
+        width: 64px; height: 64px; border-radius: 50%; font-size: 24px;
+        border: 1px solid rgba(255,255,255,.38); background: rgba(25,33,44,.52);
+        color: #f4f6fa; backdrop-filter: blur(4px); pointer-events: auto;
+        -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+      }
+      .game-panel.active .touch-btn:active { background: rgba(212,255,53,.85); color: #10130a; transform: scale(.94); }
+      .game-panel.active .touch-btn.fire {
+        width: 80px; height: 80px; font-size: 13px; color: #ffb59d;
+        border-color: rgba(255,105,56,.75); background: rgba(64,28,16,.55);
+      }
+      .game-panel.active .touch-btn.fire:active { background: rgba(255,105,56,.9); color: #fff; }
+    }
+    @media (pointer: coarse) and (orientation: portrait) {
+      .game-panel.active .canvas-wrap { align-items: flex-start; padding-top: 7vh; }
+    }
+    @media (pointer: coarse) and (max-height: 520px) {
+      .game-panel.active .game-heading { padding-bottom: 5px; }
+      .game-panel.active .hud { margin: 5px 0 4px; }
+      .game-panel.active .touch-btn { width: 54px; height: 54px; font-size: 20px; }
+      .game-panel.active .touch-btn.fire { width: 68px; height: 68px; font-size: 11px; }
+    }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation-duration: .01ms !important; } }
   </style>
 </head>
@@ -384,7 +462,7 @@
     <div class="header-right">
       <button id="mobile-menu-button" class="mobile-menu-button" type="button" aria-label="Open section menu" aria-controls="site-nav" aria-expanded="false">☰</button>
       <button id="settings-open" class="sound-button settings-button" type="button" aria-label="Open game settings" aria-haspopup="dialog" aria-controls="settings-dialog">SETTINGS</button>
-      <button id="install-app-button" class="sound-button install-button" type="button" hidden>INSTALL APP</button>
+      <button id="install-app-button" class="sound-button install-button" type="button" hidden>📱 INSTALL CHAOS X APP</button>
       <button id="sound-toggle" class="sound-button" type="button" aria-pressed="true">♫ SOUND ON</button>
       <button id="chaos-toggle" class="sound-button mode-toggle" type="button" aria-label="Toggle Chaos Mode" aria-pressed="false">CHAOS OFF</button>
       <button id="rage-toggle" class="sound-button mode-toggle" type="button" aria-label="Toggle Rage Mode" aria-pressed="false">RAGE OFF</button>
@@ -422,6 +500,7 @@
     <div class="setting-toggles">
       <label class="setting-toggle" for="screen-shake"><span>Screen shake</span><input id="screen-shake" type="checkbox"></label>
       <label class="setting-toggle" for="particles"><span>Particles &amp; impact sparks</span><input id="particles" type="checkbox"></label>
+      <label class="setting-toggle" for="vibration"><span>Vibration (mobile haptics)</span><input id="vibration" type="checkbox"></label>
     </div>
     <div class="settings-footer">
       <p>Changes save automatically on this device.</p>
@@ -518,6 +597,9 @@
       <div class="canvas-wrap">
         <canvas id="game-canvas" width="960" height="540" aria-label="Game canvas"></canvas>
         <canvas id="game-canvas-3d" width="960" height="540" aria-label="3D racing game canvas"></canvas>
+        <div class="combo-popup" id="combo-popup" hidden aria-live="polite"></div>
+        <button class="rotate-hint" id="rotate-hint" type="button" hidden>🔄 Rotate for bigger screen ✕</button>
+        <button class="tilt-chip" id="tilt-steer" type="button" aria-pressed="false" hidden>📱 TILT STEER OFF</button>
         <div class="game-message" id="game-message">
           <h3 id="message-title">Ready?</h3>
           <p id="message-copy">Choose your controls and jump in.</p>
@@ -527,11 +609,15 @@
       <div class="controls">
         <div class="desktop-help" id="desktop-help"></div>
         <div class="touch-controls" aria-label="Touch game controls">
-          <button class="touch-btn" data-hold="left" aria-label="Move left">←</button>
-          <button class="touch-btn" data-hold="up" aria-label="Move up">↑</button>
-          <button class="touch-btn" data-hold="down" aria-label="Move down">↓</button>
-          <button class="touch-btn" data-hold="right" aria-label="Move right">→</button>
-          <button class="touch-btn fire" data-hold="fire" aria-label="Fire or boost">⚡ / FIRE</button>
+          <div class="touch-cluster">
+            <button class="touch-btn" data-hold="left" aria-label="Move left">←</button>
+            <button class="touch-btn" data-hold="right" aria-label="Move right">→</button>
+          </div>
+          <div class="touch-cluster">
+            <button class="touch-btn" data-hold="down" aria-label="Brake or move down">↓</button>
+            <button class="touch-btn" data-hold="up" aria-label="Accelerate or move up">↑</button>
+            <button class="touch-btn fire" data-hold="fire" aria-label="Nitro or fire">⚡ NITRO</button>
+          </div>
         </div>
       </div>
       <p class="tips" id="game-tip"></p>
@@ -638,6 +724,9 @@
       const messageButton = document.querySelector("#message-button");
       const homeButton = document.querySelector("#home-button");
       const installAppButton = document.querySelector("#install-app-button");
+      const comboPopup = document.querySelector("#combo-popup");
+      const rotateHint = document.querySelector("#rotate-hint");
+      const tiltButton = document.querySelector("#tilt-steer");
       const serverUrlInput = document.querySelector("#server-url-input");
       const hud = document.querySelector("#hud");
       const keys = new Set();
@@ -671,6 +760,7 @@
         musicVolume: 25,
         screenShake: true,
         particles: true,
+        vibration: true,
         graphicsQuality: "high"
       };
       const graphicsPresets = {
@@ -678,6 +768,51 @@
         medium: { roadsideLights: 8, particles: 14, particleLimit: 84, glow: 8 },
         low: { roadsideLights: 4, particles: 7, particleLimit: 42, glow: 0 }
       };
+      // [pure-mobile-helpers]
+      function normalizeSettings(saved) {
+        if (!saved || typeof saved !== "object") return { ...defaultSettings };
+        return {
+          masterVolume: Number.isFinite(saved.masterVolume) ? clamp(saved.masterVolume, 0, 100) : defaultSettings.masterVolume,
+          effectsVolume: Number.isFinite(saved.effectsVolume) ? clamp(saved.effectsVolume, 0, 100) : defaultSettings.effectsVolume,
+          musicVolume: Number.isFinite(saved.musicVolume) ? clamp(saved.musicVolume, 0, 100) : defaultSettings.musicVolume,
+          screenShake: typeof saved.screenShake === "boolean" ? saved.screenShake : defaultSettings.screenShake,
+          particles: typeof saved.particles === "boolean" ? saved.particles : defaultSettings.particles,
+          vibration: typeof saved.vibration === "boolean" ? saved.vibration : defaultSettings.vibration,
+          graphicsQuality: Object.prototype.hasOwnProperty.call(graphicsPresets, saved.graphicsQuality) ? saved.graphicsQuality : defaultSettings.graphicsQuality
+        };
+      }
+      function nextCombo(state, nowSeconds) {
+        if (nowSeconds > state.expiresAt) state.count = 0;
+        state.count += 1;
+        state.expiresAt = nowSeconds + 4;
+        const multiplier = Math.min(state.count, 4);
+        return { count: state.count, multiplier, points: 15 * multiplier };
+      }
+      function swipeDirection(dx, dy) {
+        const ax = Math.abs(dx), ay = Math.abs(dy);
+        if (Math.max(ax, ay) < 42) return null;
+        if (ax > ay * 1.35) return dx > 0 ? "right" : "left";
+        if (ay > ax * 1.35) return dy > 0 ? "down" : "up";
+        return null;
+      }
+      function perfStep(state, fps, dt) {
+        if (!(fps > 0) || !(dt > 0)) return null;
+        state.ema = state.ema > 0 ? state.ema + (fps - state.ema) * Math.min(1, dt * 2) : fps;
+        state.cooldown = Math.max(0, state.cooldown - dt);
+        if (state.ema < 45) { state.lowTime += dt; state.highTime = 0; }
+        else if (state.ema > 57) { state.highTime += dt; state.lowTime = 0; }
+        else { state.lowTime = Math.max(0, state.lowTime - dt); state.highTime = Math.max(0, state.highTime - dt); }
+        if (state.cooldown <= 0 && state.lowTime >= 2.5 && state.level < 2) {
+          state.level += 1; state.lowTime = 0; state.highTime = 0; state.cooldown = 4;
+          return "down";
+        }
+        if (state.cooldown <= 0 && state.highTime >= 6 && state.level > 0) {
+          state.level -= 1; state.lowTime = 0; state.highTime = 0; state.cooldown = 4;
+          return "up";
+        }
+        return null;
+      }
+      // [/pure-mobile-helpers]
       let currentMode = "race";
       let game = null;
       let lastFrame = 0;
@@ -723,16 +858,7 @@
       const freshProfile = () => ({ name: "Racer", selectedCar: "neon", coins: 0, xp: 0, wins: 0, played: [], scores: {}, achievements: {}, dailyDate: "", loginDate: "" });
       function loadSettings() {
         try {
-          const saved = JSON.parse(localStorage.getItem("chaos-x-settings-v1") || "null");
-          if (!saved || typeof saved !== "object") return { ...defaultSettings };
-          return {
-            masterVolume: Number.isFinite(saved.masterVolume) ? clamp(saved.masterVolume, 0, 100) : defaultSettings.masterVolume,
-            effectsVolume: Number.isFinite(saved.effectsVolume) ? clamp(saved.effectsVolume, 0, 100) : defaultSettings.effectsVolume,
-            musicVolume: Number.isFinite(saved.musicVolume) ? clamp(saved.musicVolume, 0, 100) : defaultSettings.musicVolume,
-            screenShake: typeof saved.screenShake === "boolean" ? saved.screenShake : defaultSettings.screenShake,
-            particles: typeof saved.particles === "boolean" ? saved.particles : defaultSettings.particles,
-            graphicsQuality: Object.prototype.hasOwnProperty.call(graphicsPresets, saved.graphicsQuality) ? saved.graphicsQuality : defaultSettings.graphicsQuality
-          };
+          return normalizeSettings(JSON.parse(localStorage.getItem("chaos-x-settings-v1") || "null"));
         } catch (error) {
           console.error("Could not load CHAOS X game settings.", error);
           return { ...defaultSettings };
@@ -746,6 +872,77 @@
           console.error("Could not save CHAOS X game settings.", error);
           showToast("Settings could not be saved in this browser.");
         }
+      }
+      const isTouchDevice = window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
+      const racingModes = ["race3d", "race", "chase", "online", "bike"];
+      const mobileState = {
+        fullscreenEntered: false, wakeLock: null, rotateDismissed: false,
+        tiltOn: false, tiltSteer: 0, combo: { count: 0, expiresAt: 0 },
+        comboTimer: 0, lastTopSpeedAt: -99, swipeHintShown: false
+      };
+      const perfState = { level: 0, ema: 0, lowTime: 0, highTime: 0, cooldown: 0, toastShown: false };
+      const perfScales = [1, .8, .65];
+      const perfParticleFactors = [1, .65, .4];
+      function effectiveParticleLimit() {
+        return Math.max(16, Math.floor(graphicsPresets[settings.graphicsQuality].particleLimit * perfParticleFactors[perfState.level]));
+      }
+      function vibrate(pattern) {
+        if (!settings.vibration || !isTouchDevice || typeof navigator.vibrate !== "function") return;
+        try { navigator.vibrate(pattern); } catch (error) { /* haptics are best-effort */ }
+      }
+      function showComboPopup(text) {
+        comboPopup.textContent = text;
+        comboPopup.hidden = false;
+        comboPopup.classList.remove("pop");
+        void comboPopup.offsetWidth;
+        comboPopup.classList.add("pop");
+        window.clearTimeout(mobileState.comboTimer);
+        mobileState.comboTimer = window.setTimeout(() => { comboPopup.hidden = true; }, 1150);
+      }
+      function updateRotateHint() {
+        const portrait = window.innerHeight > window.innerWidth;
+        rotateHint.hidden = !(isTouchDevice && panel.classList.contains("active") && portrait && !mobileState.rotateDismissed);
+        tiltButton.hidden = !(isTouchDevice && panel.classList.contains("active") && racingModes.includes(currentMode));
+      }
+      async function syncWakeLock() {
+        try {
+          if (game && game.running && "wakeLock" in navigator && !mobileState.wakeLock) {
+            const lock = await navigator.wakeLock.request("screen");
+            if (!game || !game.running) { await lock.release(); return; }
+            mobileState.wakeLock = lock;
+            lock.addEventListener("release", () => { if (mobileState.wakeLock === lock) mobileState.wakeLock = null; });
+          } else if ((!game || !game.running) && mobileState.wakeLock) {
+            const lock = mobileState.wakeLock;
+            mobileState.wakeLock = null;
+            await lock.release();
+          }
+        } catch (error) { mobileState.wakeLock = null; }
+      }
+      function enterMobileImmersive() {
+        if (!isTouchDevice) return;
+        const lockLandscape = () => {
+          const orientation = screen.orientation;
+          if (orientation && typeof orientation.lock === "function") {
+            orientation.lock("landscape").catch(() => { /* iOS / unsupported: rotate hint covers it */ });
+          }
+        };
+        if (panel.requestFullscreen && !document.fullscreenElement) {
+          try {
+            panel.requestFullscreen({ navigationUI: "hide" })
+              .then(() => { mobileState.fullscreenEntered = true; lockLandscape(); })
+              .catch(() => lockLandscape());
+          } catch (error) { lockLandscape(); }
+        } else lockLandscape();
+      }
+      function exitMobileImmersive() {
+        const orientation = screen.orientation;
+        if (orientation && typeof orientation.unlock === "function") {
+          try { orientation.unlock(); } catch (error) { /* best-effort */ }
+        }
+        if (mobileState.fullscreenEntered && document.fullscreenElement) {
+          document.exitFullscreen().catch(() => { /* already exited */ });
+        }
+        mobileState.fullscreenEntered = false;
       }
       function loadProfile() {
         try {
@@ -1184,7 +1381,7 @@
         const box = target.getBoundingClientRect();
         const width = box.width || canvas.getBoundingClientRect().width || W;
         const height = box.height || canvas.getBoundingClientRect().height || H;
-        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        dpr = Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.75 : 2) * perfScales[perfState.level];
         canvas.width = Math.max(1, Math.round(width * dpr));
         canvas.height = Math.max(1, Math.round(height * dpr));
         canvas3d.width = canvas.width;
@@ -1192,7 +1389,13 @@
         ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
         if (webglRenderer) webglRenderer.gl.viewport(0, 0, canvas3d.width, canvas3d.height);
       }
-      window.addEventListener("resize", fitCanvas);
+      window.addEventListener("resize", () => { fitCanvas(); updateRotateHint(); });
+      window.addEventListener("orientationchange", () => window.setTimeout(() => { fitCanvas(); updateRotateHint(); }, 60));
+      if (window.visualViewport) window.visualViewport.addEventListener("resize", fitCanvas);
+      document.addEventListener("fullscreenchange", () => {
+        if (!document.fullscreenElement) mobileState.fullscreenEntered = false;
+        window.setTimeout(() => { fitCanvas(); updateRotateHint(); }, 60);
+      });
       fitCanvas();
 
       function init3DRenderer() {
@@ -1379,7 +1582,7 @@
         // --- 3D particles (smoke / streaks / rain / explosion) ---
         if (!game.particles3D) game.particles3D = [];
         const particles3D = game.particles3D;
-        const spawn3D = particle => { if (particles3D.length < preset.particleLimit) particles3D.push(particle); };
+        const spawn3D = particle => { if (particles3D.length < effectiveParticleLimit()) particles3D.push(particle); };
         if (settings.particles && running) {
           if (Math.abs(laneVel) > .75 && game.speed > 1) {
             game.smokeAcc = (game.smokeAcc || 0) + dt * 34;
@@ -1820,6 +2023,7 @@
         }
         document.querySelector("#screen-shake").checked = settings.screenShake;
         document.querySelector("#particles").checked = settings.particles;
+        document.querySelector("#vibration").checked = settings.vibration;
         document.querySelector("#graphics-quality").value = settings.graphicsQuality;
       }
       function bindVolumeSetting(id, key) {
@@ -1844,9 +2048,16 @@
         settings.particles = event.currentTarget.checked;
         saveSettings();
       });
+      document.querySelector("#vibration").addEventListener("change", event => {
+        settings.vibration = event.currentTarget.checked;
+        saveSettings();
+        if (settings.vibration) vibrate(25);
+      });
       document.querySelector("#graphics-quality").addEventListener("change", event => {
         settings.graphicsQuality = event.currentTarget.value;
+        perfState.level = 0; perfState.lowTime = 0; perfState.highTime = 0; perfState.cooldown = 2;
         saveSettings();
+        fitCanvas();
       });
       document.querySelector("#settings-reset").addEventListener("click", () => {
         settings = { ...defaultSettings };
@@ -2062,18 +2273,8 @@
           nativeBridge.setGameActive(active);
           return;
         }
-        if (!window.matchMedia("(pointer: coarse)").matches) return;
-        const orientation = screen.orientation;
-        if (active && orientation && typeof orientation.lock === "function") {
-          orientation.lock("landscape").catch(error => {
-            console.info("Landscape lock was unavailable; rotate the device to landscape.", error);
-            showToast("Rotate your phone to landscape for gameplay.");
-          });
-        } else if (!active && orientation && typeof orientation.unlock === "function") {
-          orientation.unlock();
-        } else if (active) {
-          showToast("Rotate your phone to landscape for gameplay.");
-        }
+        if (!active) exitMobileImmersive();
+        updateRotateHint();
       }
       function start(mode, begin = false) {
         if (mode === "race3d") {
@@ -2130,6 +2331,8 @@
             : "<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows move &nbsp; Mouse aims &nbsp; <kbd>SPACE</kbd> fire";
         panel.classList.add("active");
         document.body.classList.add("game-is-open");
+        mobileState.combo.count = 0;
+        mobileState.combo.expiresAt = 0;
         setGameplayMode(true);
         fitCanvas();
         updateHud();
@@ -2154,6 +2357,13 @@
         lastFrame = performance.now();
         document.querySelector("#pause-button").textContent = "Ⅱ PAUSE";
         sfx("go");
+        enterMobileImmersive();
+        syncWakeLock();
+        updateRotateHint();
+        if (isTouchDevice && racingModes.includes(currentMode) && !mobileState.swipeHintShown) {
+          mobileState.swipeHintShown = true;
+          showToast("👆 Swipe to steer · swipe up = nitro · tap sides to change lane");
+        }
       }
       function recordGameResult(won) {
         const score = Math.floor(game.score);
@@ -2188,7 +2398,8 @@
         if (currentMode === "online") sendNetwork({ type: "race_finished", score: Math.floor(game.score) });
         game.flash = .35;
         game.shake = .28;
-        if (won) sfx("win"); else { sfx("explosion"); sfx("lose"); }
+        if (won) { sfx("win"); vibrate([60, 60, 60, 60, 140]); } else { sfx("explosion"); sfx("lose"); vibrate([160, 70, 220]); }
+        syncWakeLock();
         showMessage(resultText || (won ? "MISSION COMPLETE!" : "GAME OVER"), won ? `${modes[currentMode].name} cleared. Score: ${Math.floor(game.score)}. Coins and XP added to your profile.` : `Score: ${Math.floor(game.score)}. Your best run is saved locally.`, currentMode === "online" ? "REMATCH" : "PLAY AGAIN");
         document.querySelector("#pause-button").textContent = "Ⅱ PAUSE";
         document.querySelector("#difficulty").disabled = false;
@@ -2241,7 +2452,7 @@
         if (!settings.particles || !game) return;
         const preset = graphicsPresets[settings.graphicsQuality];
         const colors = ["#fff1a6", "#ffb13b", "#ff6238", "#8beaff"];
-        for (let i = 0; i < preset.particles; i++) {
+        for (let i = 0; i < Math.max(4, Math.round(preset.particles * perfParticleFactors[perfState.level])); i++) {
           const angle = rand(0, Math.PI * 2);
           const speed = rand(45, 190);
           const lifetime = rand(.2, .55);
@@ -2255,7 +2466,7 @@
             color: colors[Math.floor(Math.random() * colors.length)]
           });
         }
-        if (game.particles.length > preset.particleLimit) game.particles.splice(0, game.particles.length - preset.particleLimit);
+        if (game.particles.length > effectiveParticleLimit()) game.particles.splice(0, game.particles.length - effectiveParticleLimit());
       }
       function spawnSmokeParticles(x, y, count = 2) {
         if (!settings.particles || !game) return;
@@ -2264,7 +2475,7 @@
           const lifetime = rand(.45, .9);
           game.particles.push({ x: x + rand(-16, 16), y: y + rand(-4, 8), vx: rand(-24, 24), vy: rand(18, 52), life: lifetime, maxLife: lifetime, size: rand(3, 6.5), color: "#9fb2c4" });
         }
-        if (game.particles.length > preset.particleLimit) game.particles.splice(0, game.particles.length - preset.particleLimit);
+        if (game.particles.length > effectiveParticleLimit()) game.particles.splice(0, game.particles.length - effectiveParticleLimit());
       }
       function updateParticles(dt) {
         if (!game || game.particles.length === 0) return;
@@ -2768,17 +2979,26 @@
         const handling = tuning ? tuning.handling : 1;
         const nitroScale = tuning ? tuning.nitro : 1;
         const accelerating = keys.has("arrowup") || keys.has("w") || held.has("up");
+        const braking = keys.has("arrowdown") || keys.has("s") || held.has("down");
         const boosting = (keys.has(" ") || held.has("fire")) && game.nitro > 0;
         game.speed = (accelerating ? 1.25 : .83) * speedScale * (rageMode ? 1.18 : 1);
+        if (braking && !boosting) game.speed = .5 * speedScale;
         if (boosting) {
           game.speed = 1.8 * speedScale * (rageMode ? 1.18 : 1);
           game.nitro = Math.max(0, game.nitro - 43 * dt / nitroScale);
-          if (!game.isBoosting) sfx("nitro");
+          if (!game.isBoosting) { sfx("nitro"); vibrate(18); }
+          if (game.elapsed - mobileState.lastTopSpeedAt > 9) {
+            mobileState.lastTopSpeedAt = game.elapsed;
+            showComboPopup("TOP SPEED! 🚀");
+          }
         }
         else game.nitro = Math.min(100, game.nitro + 13 * dt * nitroScale);
         game.isBoosting = boosting;
         if (keys.has("arrowleft") || keys.has("a") || held.has("left")) game.lane = Math.max(0, game.lane - 3 * handling * dt);
         if (keys.has("arrowright") || keys.has("d") || held.has("right")) game.lane = Math.min(2, game.lane + 3 * handling * dt);
+        if (mobileState.tiltOn && mobileState.tiltSteer !== 0) {
+          game.lane = clamp(game.lane + mobileState.tiltSteer * 2.6 * handling * dt, 0, 2);
+        }
         game.laneVisual += (game.lane - game.laneVisual) * Math.min(1, dt * 12);
         if (Math.abs(game.lane - game.laneVisual) > .28 && game.speed > 1.15) spawnSmokeParticles(W / 2 + (game.laneVisual - 1) * 185, 478, 2);
         game.distance += dt * game.speed * 155;
@@ -2800,13 +3020,22 @@
             game.explosion = .36;
             spawnImpactParticles(W / 2 + (game.laneVisual - 1) * 185, 435);
             sfx("crash");
+            vibrate([90, 40, 130]);
+            mobileState.combo.count = 0;
+            mobileState.combo.expiresAt = 0;
             if (currentMode === "chase") game.pursuit += 24;
           }
         }
         for (const obstacle of game.obstacles) {
           if (!obstacle.passed && obstacle.z >= 1) {
             obstacle.passed = true;
-            if (!obstacle.hit && Math.abs(obstacle.lane - game.lane) < 1.05) { sfx("nearMiss"); game.score += 15; }
+            if (!obstacle.hit && Math.abs(obstacle.lane - game.lane) < 1.05) {
+              sfx("nearMiss");
+              vibrate(12);
+              const combo = nextCombo(mobileState.combo, game.elapsed);
+              game.score += combo.points;
+              showComboPopup(combo.multiplier > 1 ? `NEAR MISS x${combo.multiplier} +${combo.points} 🔥` : `NEAR MISS +${combo.points} 🔥`);
+            }
           }
         }
         game.obstacles = game.obstacles.filter(obstacle => obstacle.z < 1.12);
@@ -2837,7 +3066,7 @@
           if (boosting) {
             player.speed = 1.8 * (rageMode ? 1.18 : 1);
             player.nitro = Math.max(0, player.nitro - 43 * dt);
-            if (!player.isBoosting) sfx("nitro");
+            if (!player.isBoosting) { sfx("nitro"); if (control.touch) vibrate(18); }
           } else player.nitro = Math.min(100, player.nitro + 13 * dt);
           player.isBoosting = boosting;
           if (keys.has(control.left) || (control.touch && held.has("left"))) player.lane = Math.max(0, player.lane - 3 * dt);
@@ -2867,6 +3096,7 @@
               game.explosion = .32;
               spawnImpactParticles(W / 2 + (player.laneVisual - 1) * 185, 435);
               sfx("crash");
+              if (player.id === 1) vibrate([90, 40, 130]);
             }
           }
         }
@@ -2916,7 +3146,7 @@
         if (boosting) {
           game.speed = 1.75 * (rageMode ? 1.18 : 1);
           game.nitro = Math.max(0, game.nitro - 38 * dt);
-          if (!game.isBoosting) sfx("nitro");
+          if (!game.isBoosting) { sfx("nitro"); vibrate(18); }
         } else game.nitro = Math.min(100, game.nitro + 12 * dt);
         game.isBoosting = boosting;
         game.distance += dt * game.speed * 135;
@@ -2953,6 +3183,7 @@
               game.explosion = .36;
               spawnImpactParticles(245, 405);
               sfx("crash");
+              vibrate([90, 40, 130]);
             }
             game.bikeAngle = 0;
           }
@@ -2979,6 +3210,7 @@
               game.explosion = .36;
               spawnImpactParticles(245, 405 - game.bikeHeight);
               sfx("crash");
+              vibrate([90, 40, 130]);
             } else {
               game.score += 60;
             }
@@ -3087,8 +3319,19 @@
         updateChaos(dt);
       }
       function frame(now) {
-        const dt = Math.min(.04, Math.max(0, (now - lastFrame) / 1000));
+        const rawDt = Math.max(0, (now - lastFrame) / 1000);
+        const dt = Math.min(.04, rawDt);
         lastFrame = now;
+        if (game && game.running && rawDt > 0 && rawDt < .5) {
+          const action = perfStep(perfState, 1 / rawDt, rawDt);
+          if (action) {
+            fitCanvas();
+            if (action === "down" && !perfState.toastShown) {
+              perfState.toastShown = true;
+              showToast("⚡ Performance mode ON for smooth play");
+            }
+          }
+        }
         if (game && game.running) {
           if (["race3d", "race", "chase", "online", "duo"].includes(currentMode)) updateRoad(dt);
           else if (currentMode === "bike") updateBike(dt);
@@ -3120,6 +3363,8 @@
         canvas3d.style.height = "";
         document.body.classList.remove("game-is-open");
         setGameplayMode(false);
+        syncWakeLock();
+        updateRotateHint();
         document.querySelector(target).scrollIntoView({ behavior: "smooth", block: "start" });
         document.querySelector("#browse-games").focus({ preventScroll: true });
       }
@@ -3182,6 +3427,7 @@
         if (!game.running && messageTitle.textContent === "PAUSED") {
           game.running = true;
           lastFrame = performance.now();
+          syncWakeLock();
           message.hidden = true;
           document.querySelector("#pause-button").textContent = "Ⅱ PAUSE";
           return;
@@ -3193,6 +3439,7 @@
         if (!game || game.over) return;
         game.running = !game.running;
         event.currentTarget.textContent = game.running ? "Ⅱ PAUSE" : "▶ RESUME";
+        syncWakeLock();
         if (game.running) { lastFrame = performance.now(); message.hidden = true; }
         else showMessage("PAUSED", "Take a breather. The chaos will wait.", "RESUME");
       });
@@ -3203,12 +3450,94 @@
         const choices = Object.keys(modes).filter(mode => mode !== "duo" && mode !== "online");
         start(choices[Math.floor(Math.random() * choices.length)]);
       });
+      rotateHint.addEventListener("click", () => {
+        mobileState.rotateDismissed = true;
+        updateRotateHint();
+      });
+      const onTilt = event => {
+        const angle = screen.orientation && typeof screen.orientation.angle === "number" ? screen.orientation.angle : 0;
+        let tilt = 0;
+        if (angle === 90) tilt = -(event.beta || 0);
+        else if (angle === -90 || angle === 270) tilt = event.beta || 0;
+        else tilt = event.gamma || 0;
+        const dead = 4;
+        mobileState.tiltSteer = Math.abs(tilt) <= dead ? 0 : clamp((tilt - Math.sign(tilt) * dead) / 16, -1, 1);
+      };
+      tiltButton.addEventListener("click", async () => {
+        if (mobileState.tiltOn) {
+          mobileState.tiltOn = false;
+          mobileState.tiltSteer = 0;
+          window.removeEventListener("deviceorientation", onTilt);
+          tiltButton.textContent = "📱 TILT STEER OFF";
+          tiltButton.setAttribute("aria-pressed", "false");
+          return;
+        }
+        try {
+          if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+            const permission = await DeviceOrientationEvent.requestPermission();
+            if (permission !== "granted") { showToast("Tilt permission denied — swipe steering still works."); return; }
+          }
+        } catch (error) {
+          showToast("Tilt steering is unavailable on this device.");
+          return;
+        }
+        mobileState.tiltOn = true;
+        window.addEventListener("deviceorientation", onTilt);
+        tiltButton.textContent = "📱 TILT STEER ON";
+        tiltButton.setAttribute("aria-pressed", "true");
+        showToast("📱 Tilt your phone to steer!");
+      });
+      let swipeStart = null;
+      const swipeTimers = {};
+      const pulseHold = (control, ms) => {
+        held.add(control);
+        window.clearTimeout(swipeTimers[control]);
+        swipeTimers[control] = window.setTimeout(() => held.delete(control), ms);
+      };
+      const steerBy = direction => {
+        if (!game || !game.running) return;
+        if (currentMode === "bike") {
+          if (game.bikeHeight > 0) game.bikeAngle += direction * 1.15;
+          else pulseHold(direction < 0 ? "left" : "right", 220);
+          return;
+        }
+        game.lane = clamp(Math.round(game.lane) + direction, 0, 2);
+      };
+      canvasWrap.addEventListener("pointerdown", event => {
+        if (!game || !game.running || !racingModes.includes(currentMode)) return;
+        if (event.pointerType === "mouse") return;
+        if (event.target.closest("button")) return;
+        swipeStart = { id: event.pointerId, x: event.clientX, y: event.clientY, at: performance.now() };
+      });
+      canvasWrap.addEventListener("pointermove", event => {
+        if (!swipeStart || event.pointerId !== swipeStart.id) return;
+        const direction = swipeDirection(event.clientX - swipeStart.x, event.clientY - swipeStart.y);
+        if (!direction) return;
+        event.preventDefault();
+        if (direction === "left") steerBy(-1);
+        else if (direction === "right") steerBy(1);
+        else if (direction === "up") pulseHold("fire", currentMode === "bike" ? 140 : 700);
+        else if (direction === "down") pulseHold("down", 700);
+        swipeStart = { id: event.pointerId, x: event.clientX, y: event.clientY, at: performance.now() };
+      }, { passive: false });
+      const endSwipe = event => {
+        if (!swipeStart || event.pointerId !== swipeStart.id) return;
+        const quick = performance.now() - swipeStart.at < 260;
+        const still = Math.hypot(event.clientX - swipeStart.x, event.clientY - swipeStart.y) < 14;
+        if (quick && still && game && game.running && racingModes.includes(currentMode)) {
+          const rect = canvasWrap.getBoundingClientRect();
+          steerBy(event.clientX < rect.left + rect.width / 2 ? -1 : 1);
+        }
+        swipeStart = null;
+      };
+      canvasWrap.addEventListener("pointerup", endSwipe);
+      canvasWrap.addEventListener("pointercancel", () => { swipeStart = null; });
       canvas.addEventListener("pointermove", event => {
         const rect = canvas.getBoundingClientRect();
         pointer = { x: (event.clientX - rect.left) * W / rect.width, y: (event.clientY - rect.top) * H / rect.height };
       });
       canvas.addEventListener("pointerdown", event => {
-        if (currentMode === "tank" || currentMode === "zombie") {
+        if (currentMode === "tank" || currentMode === "zombie" || currentMode === "commando") {
           const rect = canvas.getBoundingClientRect();
           pointer = { x: (event.clientX - rect.left) * W / rect.width, y: (event.clientY - rect.top) * H / rect.height };
           canvas.setPointerCapture(event.pointerId);
@@ -3240,6 +3569,7 @@
       window.addEventListener("blur", () => { keys.clear(); held.clear(); });
       document.addEventListener("visibilitychange", () => {
         if (document.hidden && game && game.running) document.querySelector("#pause-button").click();
+        else if (!document.hidden) { lastFrame = performance.now(); syncWakeLock(); }
       });
       window.addEventListener("beforeinstallprompt", event => {
         event.preventDefault();

@@ -10,6 +10,8 @@ Sound is fully synthesized with Web Audio (no audio files): named effects for cl
 
 The page includes responsive touch controls, a web app manifest, launcher icons, and an offline service worker. Open the site in Android Chrome over HTTPS (or `localhost` while developing), then choose **Install app** when offered or **⋮ > Add to Home screen**. Opening the HTML directly as `file://` still supports offline games, but browser installation and service workers require a secure origin.
 
+On phones, starting a game goes immersive: fullscreen + landscape lock where the browser allows it (with a rotate hint in portrait), big semi-transparent thumb controls overlaid on the canvas corners, swipe steering (swipe up = nitro, swipe down = brake, tap a side to change lane), optional tilt steering, and haptic vibration (toggle in settings). An FPS monitor automatically steps render resolution and particle counts down/up to keep play smooth, a wake lock keeps the screen on during a run, and near-miss combos (x2/x3/x4 within 4 seconds) plus TOP SPEED popups reward risky driving. When Chrome offers installation, a **📱 INSTALL CHAOS X APP** button appears in the header.
+
 ## Android app (Java)
 
 Open [`android-app`](android-app/README.md) in Android Studio for the Java WebView app, or build the debug APK with its Gradle wrapper. When building from this project folder, Gradle automatically syncs the current website and PWA assets into the app before compiling. The app packages the game for offline play, switches to landscape during games, and handles Back by returning to HOME.
