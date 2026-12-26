@@ -2,6 +2,8 @@
 
 The standalone `CHAOS-X.html` organizes games by zone and opens each selected game in a full-screen play view; use **HOME** to return to the platform. It works offline for solo and local two-player games. Its WebGL Neon Circuit adds a 3D night race and a saved garage with four cars whose speed, handling, nitro, and engine tone differ. Procedural Web Audio, graphics quality, screen shake, and impact particles remain configurable without external assets. This WebSocket server adds private rooms, six-character room codes, quick match, synchronized opponents, room chat, a multiplayer leaderboard, and the daily CHAOS CUP.
 
+In an online room, **COPY INVITE LINK** copies a `?room=CODE#multiplayer` link and **WHATSAPP SHARE** sends the same challenge through WhatsApp; opening an invite link prefills the code and joins that room automatically. After an online race, both players tap **REMATCH** (on the results screen or in the lobby) to restart the race in the same room without re-entering a code.
+
 ## Mobile website and installable PWA
 
 The page includes responsive touch controls, a web app manifest, launcher icons, and an offline service worker. Open the site in Android Chrome over HTTPS (or `localhost` while developing), then choose **Install app** when offered or **⋮ > Add to Home screen**. Opening the HTML directly as `file://` still supports offline games, but browser installation and service workers require a secure origin.

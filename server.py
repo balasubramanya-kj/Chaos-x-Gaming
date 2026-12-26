@@ -146,6 +146,7 @@ def public_players(room):
             "name": player["name"],
             "ready": player["ready"],
             "finished": player["finished"],
+            "rematch": player["rematch"],
             "lane": player["lane"],
             "distance": player["distance"],
             "score": player["score"],
@@ -223,6 +224,7 @@ async def add_player(websocket, room, name):
         "name": clean_text(name, 18, "Racer"),
         "ready": False,
         "finished": False,
+        "rematch": False,
         "lane": 0 if not room["players"] else 2,
         "distance": 0,
         "score": 0,
@@ -255,6 +257,7 @@ async def remove_player(websocket, acknowledge=False):
     for player in room["players"]:
         player["ready"] = False
         player["finished"] = False
+        player["rematch"] = False
         player["distance"] = 0
         player["score"] = 0
     if room["players"]:
@@ -341,9 +344,35 @@ async def handle_message(websocket, message):
         player["ready"] = True
         await broadcast_state(room)
         if all(value["ready"] for value in room["players"]):
+            for value in room["players"]:
+                value["rematch"] = False
             room["race_started"] = True
             room["start_at"] = int(time.time() * 1000) + 1800
             await broadcast_room(room, {"type": "race_start", "start_at": room["start_at"]})
+    elif message_type == "rematch":
+        if not membership:
+            await send_error(websocket, "Join a room before asking for a rematch.")
+            return
+        code, player_id = membership
+        room = ROOMS.get(code)
+        player = next((value for value in room["players"] if value["id"] == player_id), None) if room else None
+        if player is None or len(room["players"]) != ROOM_LIMIT:
+            await send_error(websocket, "Wait until another player joins your room.")
+            return
+        player["rematch"] = True
+        await broadcast_state(room)
+        if all(value["rematch"] for value in room["players"]):
+            for index, value in enumerate(room["players"]):
+                value["ready"] = False
+                value["finished"] = False
+                value["rematch"] = False
+                value["lane"] = 0 if index == 0 else 2
+                value["distance"] = 0
+                value["score"] = 0
+            room["race_started"] = True
+            room["start_at"] = int(time.time() * 1000) + 1800
+            await broadcast_room(room, {"type": "race_start", "start_at": room["start_at"]})
+            await broadcast_state(room)
     elif message_type == "player_state":
         if not membership:
             return
@@ -387,6 +416,7 @@ async def handle_message(websocket, message):
             for value in room["players"]:
                 value["ready"] = False
                 value["finished"] = False
+                value["rematch"] = False
                 value["lane"] = 0 if room["players"].index(value) == 0 else 2
                 value["distance"] = 0
                 value["score"] = 0

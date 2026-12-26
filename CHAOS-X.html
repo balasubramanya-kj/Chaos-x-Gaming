@@ -247,7 +247,7 @@
     .online-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
     .room-code { width: 120px; padding: 10px; text-align: center; text-transform: uppercase; letter-spacing: .18em; font-weight: 900; }
     .server-url-input { width: 100%; margin: 6px 0 2px; padding: 9px; border: 1px solid var(--line); border-radius: 8px; background: #0c1118; color: #fff; font: 11px "Segoe UI", sans-serif; }
-    .room-status { display: flex; align-items: center; gap: 8px; min-height: 24px; color: #aeb8c4; font-size: 11px; }
+    .room-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 24px; color: #aeb8c4; font-size: 11px; }
     .connection-dot { width: 8px; height: 8px; border-radius: 50%; background: #758092; box-shadow: 0 0 10px currentColor; }
     .connection-dot.connected { background: var(--lime); }
     .room-lobby { margin-top: 14px; padding-top: 13px; border-top: 1px solid var(--line); }
@@ -361,6 +361,7 @@
       .online-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .online-actions > .button { min-width: 0; width: 100%; padding: 10px 5px; font-size: 10px; white-space: nowrap; }
       .online-actions .room-code { width: 100%; min-width: 0; letter-spacing: .08em; }
+      .online-actions > .small-button { min-width: 0; width: 100%; padding: 10px 5px; font-size: 10px; white-space: nowrap; }
       .platform-card:first-child { grid-column: auto; }
       footer { flex-direction: column; }
     }
@@ -560,6 +561,10 @@
           </div>
           <div class="room-lobby" id="online-lobby" hidden>
             <div class="room-status"><span>ROOM <b id="room-code-label"></b></span><button class="small-button" id="copy-room-code" type="button">COPY CODE</button><span id="room-count"></span></div>
+            <div class="online-actions">
+              <button class="small-button" id="copy-invite-link" type="button">🔗 COPY INVITE LINK</button>
+              <button class="small-button" id="whatsapp-share" type="button">💬 WHATSAPP SHARE</button>
+            </div>
             <div class="room-roster" id="room-roster"></div>
             <div class="online-actions">
               <button class="button button-primary" id="ready-up" type="button" disabled>READY UP</button>
@@ -695,7 +700,7 @@
       let chaosMode = false;
       let toastTimer = 0;
       let deferredInstallPrompt = null;
-      const network = { socket: null, roomCode: "", playerId: "", players: [], playerIndex: 0, lastSentAt: 0, pendingActions: [], starting: false, tournamentJoined: false };
+      const network = { socket: null, roomCode: "", playerId: "", players: [], playerIndex: 0, lastSentAt: 0, pendingActions: [], starting: false, tournamentJoined: false, hasRaced: false, rematchSent: false, rematchPrompted: false };
       const W = 960;
       const H = 540;
       const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -873,6 +878,28 @@
         document.querySelector("#online-status").textContent = text;
         document.querySelector("#connection-dot").classList.toggle("connected", connected);
       }
+      function inviteLink() {
+        const url = new URL(location.href);
+        url.searchParams.set("room", network.roomCode);
+        url.hash = "multiplayer";
+        return url.toString();
+      }
+      function syncRoomUrl() {
+        if (location.protocol !== "http:" && location.protocol !== "https:") return;
+        const url = new URL(location.href);
+        if (network.roomCode) {
+          url.searchParams.set("room", network.roomCode);
+          url.hash = "multiplayer";
+        } else {
+          url.searchParams.delete("room");
+        }
+        history.replaceState(null, "", url);
+      }
+      function resetRematchState() {
+        network.hasRaced = false;
+        network.rematchSent = false;
+        network.rematchPrompted = false;
+      }
       function updateRoomLobby() {
         const lobby = document.querySelector("#online-lobby");
         const room = Boolean(network.roomCode);
@@ -887,15 +914,21 @@
           const name = document.createElement("span");
           name.textContent = player.name || "Player";
           const ready = document.createElement("b");
-          ready.textContent = player.ready ? "READY" : "CONNECTED";
+          ready.textContent = player.rematch ? "REMATCH ✓" : player.ready ? "READY" : "CONNECTED";
           item.append(name, ready);
           return item;
         }));
         document.querySelector("#room-count").textContent = `${network.players.length}/2 connected`;
         const ownPlayer = network.players.find(player => player.id === network.playerId);
         const readyButton = document.querySelector("#ready-up");
-        readyButton.disabled = network.players.length < 2 || !ownPlayer || ownPlayer.ready || network.starting;
-        readyButton.textContent = ownPlayer && ownPlayer.ready ? "WAITING FOR OPPONENT" : "READY UP";
+        if (network.hasRaced) {
+          const voted = network.rematchSent || (ownPlayer && ownPlayer.rematch);
+          readyButton.disabled = network.players.length < 2 || !ownPlayer || voted || network.starting;
+          readyButton.textContent = voted ? "WAITING FOR OPPONENT…" : "REMATCH";
+        } else {
+          readyButton.disabled = network.players.length < 2 || !ownPlayer || ownPlayer.ready || network.starting;
+          readyButton.textContent = ownPlayer && ownPlayer.ready ? "WAITING FOR OPPONENT" : "READY UP";
+        }
         if (game && currentMode === "online") game.remotePlayers = network.players.filter(player => player.id !== network.playerId);
       }
       function renderOnlineLeaderboard(entries) {
@@ -934,16 +967,25 @@
           network.players = messageData.players || [];
           network.playerIndex = Math.max(0, network.players.findIndex(player => player.id === network.playerId));
           network.starting = false;
+          resetRematchState();
+          syncRoomUrl();
           document.querySelector("#chat-log").replaceChildren();
           updateRoomLobby();
-          setOnlineStatus(`Connected · room ${network.roomCode}. Share the code and ready up.`, true);
+          setOnlineStatus(`Connected · room ${network.roomCode}. Share the invite link and ready up.`, true);
         } else if (messageData.type === "room_state") {
           network.players = messageData.players || [];
           network.starting = Boolean(messageData.race_started);
           network.playerIndex = Math.max(0, network.players.findIndex(player => player.id === network.playerId));
           updateRoomLobby();
+          const ownPlayer = network.players.find(player => player.id === network.playerId);
+          const opponent = network.players.find(player => player.id !== network.playerId);
+          if (network.rematchSent && !messageData.race_started && network.players.length === 2 && ownPlayer && !ownPlayer.rematch) {
+            sendNetwork({ type: "rematch" });
+          }
           const hasOpponent = network.players.some(player => player.id !== network.playerId);
           if (!hasOpponent) {
+            network.rematchSent = false;
+            network.rematchPrompted = false;
             setOnlineStatus(`Room ${network.roomCode} · waiting for an opponent.`, true);
             if (game && currentMode === "online") {
               game.running = false;
@@ -952,9 +994,17 @@
           } else {
             setOnlineStatus(`Room ${network.roomCode} · ${network.players.length}/2 connected.`, true);
           }
+          if (opponent && opponent.rematch && !(ownPlayer && ownPlayer.rematch) && !network.rematchSent && !network.rematchPrompted) {
+            network.rematchPrompted = true;
+            showToast("Opponent wants a rematch! Tap REMATCH to race again.");
+            setOnlineStatus(`Room ${network.roomCode} · opponent wants a rematch — tap REMATCH.`, true);
+          }
         } else if (messageData.type === "race_start") {
           if (network.starting) return;
           network.starting = true;
+          network.hasRaced = true;
+          network.rematchSent = false;
+          network.rematchPrompted = false;
           setOnlineStatus("Opponent ready · starting online race…", true);
           const delay = Math.max(0, Number(messageData.start_at) - Date.now());
           window.setTimeout(() => {
@@ -989,6 +1039,8 @@
           network.playerId = "";
           network.players = [];
           network.starting = false;
+          resetRematchState();
+          syncRoomUrl();
           network.tournamentJoined = false;
           document.querySelector("#tournament-toggle").textContent = "JOIN CUP";
           updateRoomLobby();
@@ -1072,6 +1124,8 @@
             network.playerId = "";
             network.players = [];
             network.starting = false;
+            resetRematchState();
+            syncRoomUrl();
             updateRoomLobby();
             setOnlineStatus("Disconnected from the room server.");
             if (game && currentMode === "online") {
@@ -1105,6 +1159,8 @@
         network.playerId = "";
         network.players = [];
         network.starting = false;
+        resetRematchState();
+        syncRoomUrl();
         updateRoomLobby();
         setOnlineStatus("Disconnected from the room server.");
       }
@@ -1557,9 +1613,23 @@
         if (event.key === "Enter") document.querySelector("#join-room").click();
       });
       document.querySelector("#ready-up").addEventListener("click", () => {
+        const readyButton = document.querySelector("#ready-up");
+        if (network.players.length < 2) {
+          showToast("Wait for an opponent to join your room first.");
+          setOnlineStatus(`Room ${network.roomCode} · waiting for an opponent.`, true);
+          return;
+        }
+        if (network.hasRaced) {
+          if (sendNetwork({ type: "rematch" })) {
+            network.rematchSent = true;
+            readyButton.disabled = true;
+            readyButton.textContent = "WAITING FOR OPPONENT…";
+          }
+          return;
+        }
         if (sendNetwork({ type: "ready" })) {
-          document.querySelector("#ready-up").disabled = true;
-          document.querySelector("#ready-up").textContent = "WAITING FOR OPPONENT";
+          readyButton.disabled = true;
+          readyButton.textContent = "WAITING FOR OPPONENT";
         }
       });
       document.querySelector("#leave-room").addEventListener("click", leaveOnlineRoom);
@@ -1571,6 +1641,22 @@
           setOnlineStatus("Copy was blocked by the browser. Select the room code to copy it.");
         }
       });
+      document.querySelector("#copy-invite-link").addEventListener("click", async () => {
+        if (!network.roomCode) return;
+        const link = inviteLink();
+        try {
+          await navigator.clipboard.writeText(link);
+          showToast("INVITE LINK COPIED. Send it to your opponent.");
+        } catch (error) {
+          setOnlineStatus(`Copy was blocked by the browser. Invite link: ${link}`);
+          showToast("Copy blocked — invite link is in the status line above.");
+        }
+      });
+      document.querySelector("#whatsapp-share").addEventListener("click", () => {
+        if (!network.roomCode) return;
+        const text = `🏁 I challenge you to a CHAOS X race! Tap to join my room: ${inviteLink()}`;
+        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+      });
       document.querySelector("#chat-form").addEventListener("submit", event => {
         event.preventDefault();
         const input = document.querySelector("#chat-input");
@@ -1581,6 +1667,14 @@
       });
       renderProfile();
       renderGarage();
+      (() => {
+        const inviteCode = (new URLSearchParams(location.search).get("room") || "").trim().toUpperCase();
+        if (!/^[A-Z0-9]{6}$/.test(inviteCode)) return;
+        document.querySelector("#room-code-input").value = inviteCode;
+        document.querySelector("#multiplayer").scrollIntoView({ behavior: "smooth", block: "start" });
+        setOnlineStatus(`Invite link found · joining room ${inviteCode}…`);
+        connectAndSend({ type: "join_room", name: profile.name, room_code: inviteCode });
+      })();
 
       function createGame(mode) {
         const difficulty = difficultySettings[document.querySelector("#difficulty").value];
@@ -1692,6 +1786,7 @@
         messageTitle.textContent = title;
         messageCopy.textContent = copy;
         messageButton.textContent = buttonText;
+        messageButton.disabled = false;
         message.hidden = false;
       }
       function beginGame() {
@@ -1738,7 +1833,7 @@
         game.flash = .35;
         game.shake = .28;
         sound(won ? 660 : 130, .25, won ? "triangle" : "square");
-        showMessage(resultText || (won ? "MISSION COMPLETE!" : "GAME OVER"), won ? `${modes[currentMode].name} cleared. Score: ${Math.floor(game.score)}. Coins and XP added to your profile.` : `Score: ${Math.floor(game.score)}. Your best run is saved locally.`, "PLAY AGAIN");
+        showMessage(resultText || (won ? "MISSION COMPLETE!" : "GAME OVER"), won ? `${modes[currentMode].name} cleared. Score: ${Math.floor(game.score)}. Coins and XP added to your profile.` : `Score: ${Math.floor(game.score)}. Your best run is saved locally.`, currentMode === "online" ? "REMATCH" : "PLAY AGAIN");
         document.querySelector("#pause-button").textContent = "Ⅱ PAUSE";
         document.querySelector("#difficulty").disabled = false;
         updateHud();
@@ -2551,8 +2646,26 @@
         if (!game) return;
         if (game.over) {
           if (currentMode === "online") {
-            closeGameScreen("#multiplayer");
-            showToast("Race complete. Ready up in your room for a rematch.");
+            if (messageButton.textContent === "RETURN TO ROOM") {
+              closeGameScreen("#multiplayer");
+              return;
+            }
+            if (!network.roomCode || network.players.length < 2) {
+              showToast("Opponent left the room. Share your invite link or wait for a new player.");
+              setOnlineStatus(`Room ${network.roomCode || "—"} · waiting for an opponent.`, Boolean(network.roomCode));
+              messageButton.textContent = "RETURN TO ROOM";
+              return;
+            }
+            if (sendNetwork({ type: "rematch" })) {
+              network.rematchSent = true;
+              messageButton.disabled = true;
+              messageButton.textContent = "WAITING FOR OPPONENT…";
+              messageCopy.textContent = "Rematch requested. The race restarts as soon as your opponent taps REMATCH too.";
+              setOnlineStatus(`Room ${network.roomCode} · rematch requested, waiting for opponent.`, true);
+            } else {
+              showToast("Connection lost. Return to the room to reconnect.");
+              messageButton.textContent = "RETURN TO ROOM";
+            }
             return;
           }
           start(currentMode, true);
