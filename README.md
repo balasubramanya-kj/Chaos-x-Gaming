@@ -59,3 +59,13 @@ For local development, run `.\.venv\Scripts\python.exe .\server.py` and open **h
 The page's setup-guide route and the PWA shell assets are served by `server.py`; game graphics and sounds are generated in the page and do not require external asset hosts.
 
 Rooms, leaderboards, and daily cup scores are held in memory; they reset when the server restarts, and the cup also rolls over at UTC midnight. Enter the cup in the multiplayer panel, then complete online races to submit scores; each entrant is ranked by their best score that day. This prototype has no accounts, database, moderation, or anti-cheat; don't treat its scores as trusted or expose it as a production service without adding those protections.
+
+## Realistic gameplay upgrades
+
+Internal gameplay only — homepage, layout, branding, cards and buttons are unchanged, and all models/effects are procedural (no external assets):
+
+- **Neon Circuit 3D:** detailed cars (spoiler, mirrors, grille, exhausts, per-garage-car styling), truck/van/sports traffic with lane changes, indicators and tailgate braking, gear-based acceleration/braking physics, drift/grip, edge scrape, visual damage with hood smoke and wobbly handling, dynamic weather (rain with spray and reduced grip, fog, lightning and thunder), gear-shift engine audio, exhaust crackle and wind rush. Online racing keeps legacy instant speeds for fairness.
+- **Commando War / Tank Battle:** detailed soldiers/tanks, magazine + reload (R), spread bloom, tracers, shell casings, sandbag/crate cover that blocks bullets and movement, enemy burst fire, strafing/flanking/retreat AI, battlefield smoke, scorch decals and pickups.
+- **Zombie Survival:** normal/runner/brute/spitter zombie types, flocking, zigzag runners, charging brutes with lunge attacks, acid-spitting ranged zombies, escalating waves with breathers, health/ammo drops, Shift shove, ruined-city backdrop with flickering streetlight and fog vignette, hit-stop on kills.
+- **Bike Stunt X:** angular-momentum flips (tuck to spin faster), clean/sketchy/crash landing quality with flip multipliers, suspension spring compression, wheelie balance scoring, crash tumble, detailed bike/rider with exhaust flame.
+- Street Fighter remains "COMING SOON" — making it playable would require changing its homepage card/button.
