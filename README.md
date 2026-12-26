@@ -23,27 +23,33 @@ python -m venv .venv
 .\.venv\Scripts\python.exe server.py
 ```
 
-Then open **http://localhost:8765/**. To test on a phone connected to the same Wi-Fi or hotspot, find this computer's Wi-Fi IPv4 address with `ipconfig`, allow its origin when starting the server, then open that address on the phone:
+To test on a phone connected to the same Wi-Fi or hotspot, find this computer's Wi-Fi IPv4 address with `ipconfig`, allow its origin when starting the server, then open that address on the phone:
 
 ```powershell
 $ip = "COMPUTER-WIFI-IP"
 $env:CHAOS_X_ALLOWED_ORIGINS = "http://localhost:8765,http://127.0.0.1:8765,http://$($ip):8765,https://appassets.androidplatform.net"
-python .\server.py
+.\.venv\Scripts\python.exe .\server.py
 ```
 
 On the phone, open **http://COMPUTER-WIFI-IP:8765/**, replacing the placeholder with that IPv4 address. If the PC's network profile is **Public** and Windows Firewall blocks the phone, open PowerShell as Administrator and add a rule limited to the Wi-Fi interface and local subnet:
 
 ```powershell
-$pythonPath = (Get-Command python.exe).Source
+$pythonPath = (Resolve-Path .\.venv\Scripts\python.exe).Path
 New-NetFirewallRule -DisplayName "CHAOS X local phone test (TCP 8765)" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8765 -RemoteAddress LocalSubnet -InterfaceAlias "Wi-Fi" -Profile Public -Program $pythonPath
 ```
 
 Remove that temporary rule afterward with `Remove-NetFirewallRule -DisplayName "CHAOS X local phone test (TCP 8765)"` in an Administrator PowerShell. This HTTP address is for local testing; PWA installation requires HTTPS. Both players can also use the same browser on one computer via **Local Duo**; that mode needs no server.
 
-The server prefers the current `CHAOS-X.html` one directory above `server.py`, then falls back to a copy beside it. If deploying this folder by itself, put `CHAOS-X.html` beside `server.py`.
+The server serves the `CHAOS-X.html` beside `server.py`, falling back to the parent directory for local development.
 
-## Host online
+## Deploy to Render
 
-Deploy `server.py`, `CHAOS-X.html`, and the included `pwa` folder to a Python host that supports WebSockets. Put the service behind HTTPS/WSS (or use the host's TLS WebSocket ingress), set its `PORT`, and set `CHAOS_X_ALLOWED_ORIGINS` to the exact browser origin, for example `https://games.example.com`. To permit Android-app WebSocket connections, include `https://appassets.androidplatform.net` in that comma-separated allowlist. In the page's multiplayer panel, set the room-server address to `wss://games.example.com/ws` if the game page is hosted elsewhere. Keep the server's `/ws` route available through the proxy.
+This folder includes a Render Blueprint in `render.yaml`. Create a Render Web Service from this repository and deploy the blueprint. It installs `requirements.txt`, runs `server.py`, and uses `/health` for health checks. Render supplies `PORT`; the server defaults to `8765` for local development and binds to `0.0.0.0`.
+
+Render's `RENDER_EXTERNAL_URL` is added to the WebSocket origin allowlist automatically. If you use a custom website origin, add it to the comma-separated `CHAOS_X_ALLOWED_ORIGINS` environment variable in Render. The Android app's WebView origin (`https://appassets.androidplatform.net`) is also allowed by default. The browser connects to `/ws` using WSS automatically when the game is served over HTTPS; no permissive CORS header is needed because the page and API use the same origin. Keep the `/ws` path available through any proxy.
+
+For local development, run `.\.venv\Scripts\python.exe .\server.py` and open **http://localhost:8765/**. For the standalone Android website, use the server address `wss://YOUR-RENDER-SERVICE.onrender.com/ws` if the game page is hosted elsewhere.
+
+The page's setup-guide route and the PWA shell assets are served by `server.py`; game graphics and sounds are generated in the page and do not require external asset hosts.
 
 Rooms, leaderboards, and daily cup scores are held in memory; they reset when the server restarts, and the cup also rolls over at UTC midnight. Enter the cup in the multiplayer panel, then complete online races to submit scores; each entrant is ranked by their best score that day. This prototype has no accounts, database, moderation, or anti-cheat; don't treat its scores as trusted or expose it as a production service without adding those protections.

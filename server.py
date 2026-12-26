@@ -15,20 +15,59 @@ from websockets.legacy.server import serve
 
 
 ROOT = Path(__file__).resolve().parent
-PAGE = next((path for path in (ROOT.parent / "CHAOS-X.html", ROOT / "CHAOS-X.html") if path.is_file()), None)
+PAGE = next((path for path in (ROOT / "CHAOS-X.html", ROOT.parent / "CHAOS-X.html") if path.is_file()), None)
 if PAGE is None:
     raise FileNotFoundError("Put CHAOS-X.html beside server.py or one directory above it.")
 
 HOST = os.environ.get("HOST", "0.0.0.0")
 PORT = int(os.environ.get("PORT", "8765"))
-DEFAULT_ORIGINS = f"http://localhost:{PORT},http://127.0.0.1:{PORT},https://appassets.androidplatform.net"
-ALLOWED_ORIGINS = [value.strip() for value in os.environ.get("CHAOS_X_ALLOWED_ORIGINS", DEFAULT_ORIGINS).split(",") if value.strip()]
+DEFAULT_ORIGINS = [
+    f"http://localhost:{PORT}",
+    f"http://127.0.0.1:{PORT}",
+    "https://appassets.androidplatform.net",
+]
+
+
+def normalize_origin(value):
+    parsed = urlsplit(value.strip())
+    try:
+        hostname = parsed.hostname
+        parsed.port
+    except ValueError as error:
+        raise ValueError(f"Invalid HTTP(S) origin: {value!r}") from error
+    if (
+        parsed.scheme not in ("http", "https")
+        or not hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.path not in ("", "/")
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ValueError(f"Expected an HTTP(S) origin without a path: {value!r}")
+    return f"{parsed.scheme.lower()}://{parsed.netloc.lower()}"
+
+
+def load_allowed_origins():
+    configured = os.environ.get("CHAOS_X_ALLOWED_ORIGINS")
+    origins = DEFAULT_ORIGINS.copy()
+    if configured:
+        origins.extend(value for value in configured.split(",") if value.strip())
+    render_external_url = os.environ.get("RENDER_EXTERNAL_URL")
+    if render_external_url:
+        origins.append(render_external_url)
+    return list(dict.fromkeys(normalize_origin(origin) for origin in origins))
+
+
+ALLOWED_ORIGINS = load_allowed_origins()
 PWA_ASSETS = {
     "/manifest.webmanifest": (ROOT / "pwa" / "manifest.webmanifest", "application/manifest+json; charset=utf-8"),
     "/service-worker.js": (ROOT / "pwa" / "service-worker.js", "application/javascript; charset=utf-8"),
     "/icons/chaos-x.svg": (ROOT / "pwa" / "icons" / "chaos-x.svg", "image/svg+xml"),
     "/icons/icon-192.png": (ROOT / "pwa" / "icons" / "icon-192.png", "image/png"),
     "/icons/icon-512.png": (ROOT / "pwa" / "icons" / "icon-512.png", "image/png"),
+    "/README.md": (ROOT / "README.md", "text/markdown; charset=utf-8"),
+    "/chaos-x-multiplayer/README.md": (ROOT / "README.md", "text/markdown; charset=utf-8"),
 }
 ROOM_LIMIT = 2
 MESSAGE_LIMIT = 8192

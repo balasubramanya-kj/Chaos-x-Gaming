@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CHAOS X — Gaming Arena</title>
+<style>
+:root{--red:#ff3038;--orange:#ff8a24;--panel:#15151d;--line:#353541}
+*{box-sizing:border-box}body{margin:0;background:#08090e;color:#fff;font-family:Arial,Helvetica,sans-serif}
+header{height:70px;padding:0 5%;display:flex;align-items:center;justify-content:space-between;background:#0d0d14;border-bottom:1px solid #292934;position:sticky;top:0;z-index:4}
+.brand{font-size:25px;font-weight:1000;letter-spacing:2px}.brand span{color:var(--red);text-shadow:0 0 18px #ff3038}
+.actions{display:flex;gap:9px}.topbtn,.btn{border:1px solid #41414e;background:#20202a;color:white;padding:10px 14px;border-radius:8px;font-weight:bold;cursor:pointer}.topbtn:hover,.btn:hover{border-color:var(--red);color:#ff777d}
+.hero{padding:28px 5% 18px;background:radial-gradient(ellipse at 80% 0%,#67151c 0,transparent 40%),linear-gradient(110deg,#171018,#08090e 70%)}
+.kicker{font-size:11px;letter-spacing:4px;color:#ff786f;font-weight:bold}.hero h1{font-size:clamp(35px,6vw,65px);margin:9px 0 4px;letter-spacing:-2px}.hero h1 span{color:var(--red)}.hero p{color:#b9bac5;margin:8px 0}
+main{padding:20px 5% 45px}.game-shell{max-width:1120px;margin:auto;background:#111119;border:1px solid #353541;border-radius:15px;padding:14px;box-shadow:0 20px 80px #000b}
+.hud{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;padding:2px 2px 12px}.statrow{display:flex;gap:9px;flex-wrap:wrap}.stat{background:#20202a;border:1px solid #353541;padding:8px 12px;border-radius:8px;font-size:12px;color:#c8c8d2}.stat strong{color:white;font-size:15px;margin-left:5px}
+#stage{position:relative;border-radius:10px;overflow:hidden;background:#10131a}canvas{display:block;width:100%;height:auto;touch-action:none}
+.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#05060bc9;text-align:center;padding:20px}.overlay.hidden{display:none}.dialog{max-width:460px}.dialog h2{font-size:clamp(30px,5vw,48px);margin:0 0 8px;text-shadow:0 0 24px #ff3038}.dialog p{color:#c7c7d1;line-height:1.5}.primary{background:linear-gradient(100deg,#ff3038,#ff7c25);border:0;padding:13px 23px;border-radius:8px;color:#fff;font-weight:900;cursor:pointer}
+.controls{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 2px 0;color:#a9a9b5;font-size:12px}.controlbuttons{display:flex;gap:8px;flex-wrap:wrap}
+.settings{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;padding:15px;z-index:10}.settings.open{display:flex}.settings-panel{width:min(480px,100%);background:#15151e;border:1px solid #454552;border-radius:14px;padding:22px;box-shadow:0 20px 90px #000}.settings-panel h2{margin:0 0 5px}.settings-panel p{color:#aaa;font-size:13px}.setting{padding:13px 0;border-bottom:1px solid #30303a}.setting label{display:flex;justify-content:space-between;font-size:14px;margin-bottom:9px}.setting input[type=range]{width:100%;accent-color:var(--red)}.setting select{background:#252530;color:#fff;border:1px solid #494957;padding:8px;border-radius:7px}.toggle{display:flex;align-items:center;gap:9px}.toggle input{accent-color:var(--red);width:18px;height:18px}
+footer{text-align:center;color:#6e6e7a;padding:22px;font-size:11px}
+@media(max-width:600px){header{padding:0 3%;height:62px}.brand{font-size:20px}.topbtn{padding:9px}.hero,main{padding-left:3%;padding-right:3%}.controls{font-size:11px}}
+
+/* CHAOS X multi-screen platform */
+.home-screen{min-height:calc(100vh - 70px);padding:34px 5% 55px;background:radial-gradient(ellipse at 80% 0%,#59121b 0,transparent 38%),#08090e}
+.home-hero{padding:38px 0 30px;max-width:1100px;margin:auto}.home-hero h1{font-size:clamp(42px,7vw,78px);line-height:.98;margin:12px 0;letter-spacing:-3px}.home-hero h1 span{color:var(--red);text-shadow:0 0 28px #ff303866}.home-hero p{color:#b9bac5;max-width:570px;line-height:1.6}.home-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+.section-title{max-width:1100px;margin:28px auto 15px;display:flex;align-items:end;justify-content:space-between;gap:12px}.section-title h2{margin:0;font-size:25px}.section-title small{color:#92929f}
+.game-grid{max-width:1100px;margin:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}.game-card{position:relative;min-height:190px;overflow:hidden;border:1px solid #343440;border-radius:14px;padding:18px;background:linear-gradient(145deg,#21121a,#11121b 70%);display:flex;flex-direction:column;justify-content:flex-end;transition:.2s;cursor:pointer}.game-card:hover{transform:translateY(-4px);border-color:#ff3948;box-shadow:0 12px 35px #ff243322}.game-card:before{content:attr(data-icon);position:absolute;right:16px;top:4px;font-size:76px;opacity:.22;filter:drop-shadow(0 0 18px #ff3038)}.game-card h3{font-size:21px;margin:0 0 6px}.game-card p{color:#aaaab7;font-size:13px;margin:0 0 14px;max-width:260px}.card-meta{display:flex;align-items:center;justify-content:space-between;color:#ff737a;font-size:11px;font-weight:bold;letter-spacing:1px}.tag{background:#2a171e;border:1px solid #67303a;padding:5px 8px;border-radius:20px}.game-screen{display:none}.game-screen.active{display:block}.home-screen.hidden{display:none}.back-home{display:none}.back-home.show{display:inline-block}.category-row{max-width:1100px;margin:0 auto 14px;display:flex;gap:8px;flex-wrap:wrap}.category-chip{border:1px solid #3b3b48;background:#171720;color:#c7c7d1;border-radius:30px;padding:8px 13px;cursor:pointer}.category-chip.active,.category-chip:hover{background:#4a151d;border-color:#ff3b49;color:#fff}.empty-note{max-width:1100px;margin:18px auto;color:#888;font-size:12px}.game-screen .hero{padding-top:25px}
+@media(max-width:760px){.game-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-screen{padding-left:3%;padding-right:3%}}
+@media(max-width:480px){.game-grid{grid-template-columns:1fr}.game-card{min-height:155px}.home-hero{padding-top:25px}}
+</style></head>
+<body>
+<header><div class="brand">CHAOS <span>X</span></div><div class="actions"><button class="topbtn back-home" id="backHome">← HOME</button><button class="topbtn" id="soundToggle">🔊 SOUND ON</button><button class="topbtn" id="openSettings">⚙ SETTINGS</button></div></header>
+<section class="home-screen" id="homeScreen">
+ <div class="home-hero"><div class="kicker">WELCOME TO THE ARENA • EST. 2026</div><h1>ENTER THE GAME.<br><span>RULE THE CHAOS.</span></h1><p>Choose your battlefield. Hit the track, survive the fight and challenge your friends. Your next game starts here.</p><div class="home-actions"><button class="primary" id="featuredPlay">▶ PLAY NIGHT RUN</button><button class="btn" id="browseGames">EXPLORE GAMES ↓</button></div></div>
+ <div class="section-title"><div><div class="kicker">PICK YOUR BATTLE</div><h2>GAME LIBRARY</h2></div><small>More worlds are being built</small></div>
+ <div class="category-row" id="categoryRow"><button class="category-chip active" data-filter="all">ALL GAMES</button><button class="category-chip" data-filter="racing">🏎 RACING</button><button class="category-chip" data-filter="war">🔫 WAR</button><button class="category-chip" data-filter="survival">🧟 SURVIVAL</button><button class="category-chip" data-filter="bike">🏍 BIKE</button><button class="category-chip" data-filter="fighting">🥊 FIGHTING</button><button class="category-chip" data-filter="multiplayer">🌐 MULTIPLAYER</button></div>
+ <div class="game-grid" id="gameGrid">
+  <article class="game-card" data-category="racing" data-icon="🏎️" data-play="night-run"><h3>NIGHT RUN</h3><p>Neon highway racing. Dodge traffic, burn nitro and beat your best score.</p><div class="card-meta"><span>2D ARCADE • PLAYABLE</span><span class="tag">PLAY NOW ↗</span></div></article>
+  <article class="game-card" data-category="war" data-icon="🚁"><h3>WAR ZONE</h3><p>Enter the battlefield in a tactical action shooter.</p><div class="card-meta"><span>SHOOTER</span><span class="tag">COMING SOON</span></div></article>
+  <article class="game-card" data-category="survival" data-icon="🧟"><h3>DEAD CITY</h3><p>Survive the infected streets and make it through the night.</p><div class="card-meta"><span>SURVIVAL</span><span class="tag">COMING SOON</span></div></article>
+  <article class="game-card" data-category="bike" data-icon="🏍️"><h3>STUNT RIOT</h3><p>Race, jump and land wild motorcycle stunts.</p><div class="card-meta"><span>BIKE STUNTS</span><span class="tag">COMING SOON</span></div></article>
+  <article class="game-card" data-category="fighting" data-icon="🥊"><h3>LAST FIGHTER</h3><p>Face powerful opponents in an intense arena battle.</p><div class="card-meta"><span>FIGHTING</span><span class="tag">COMING SOON</span></div></article>
+  <article class="game-card" data-category="multiplayer" data-icon="🌐"><h3>CHAOS MULTIPLAYER</h3><p>Challenge a friend locally or race online with a room code.</p><div class="card-meta"><span>LOCAL + ONLINE</span><span class="tag">STARTER BUILD</span></div></article>
+ </div><div class="empty-note">Currently playable: Night Run. Other game cards are coming-soon previews, not finished games.</div>
+</section>
+
+<section class="game-screen" id="gameScreen"><section class="hero"><div class="kicker">ARCADE STREET SERIES • NIGHT CIRCUIT</div><h1>NIGHT <span>RUN</span></h1><p>Push your car to the limit. Dodge traffic, hit nitro and survive the highway.</p></section>
+<main><section class="game-shell">
+<div class="hud"><div class="statrow"><div class="stat">SCORE<strong id="score">00000</strong></div><div class="stat">BEST<strong id="best">00000</strong></div><div class="stat">SPEED<strong id="speed">0</strong> KM/H</div></div><div class="statrow"><div class="stat">NITRO<strong id="nitroText">100%</strong></div><div class="stat">DAMAGE<strong id="damage">0%</strong></div></div></div>
+<div id="stage"><canvas id="game" width="1000" height="560"></canvas>
+<div class="overlay" id="startOverlay"><div class="dialog"><div class="kicker">CHAOS X ORIGINAL</div><h2>NIGHT RUN</h2><p>Race through a neon highway. Avoid traffic, collect nitro and build your high score.</p><button class="primary" id="startBtn">▶ START ENGINE</button></div></div>
+<div class="overlay hidden" id="endOverlay"><div class="dialog"><h2 id="endTitle">CRASHED!</h2><p id="endText">Your run is over.</p><button class="primary" id="againBtn">↻ RACE AGAIN</button></div></div></div>
+<div class="controls"><span>⌨️ ← → / A D steer · SPACE nitro · P pause<br>📱 Touch and drag to steer · Hold screen right side for nitro</span><div class="controlbuttons"><button class="btn" id="pauseBtn">Ⅱ PAUSE</button><button class="btn" id="restartBtn">↻ RESTART</button></div></div>
+</section></main><footer>CHAOS X © 2026 • NIGHT RUN • BUILT FOR THE BOLD</footer></section>
+<div class="settings" id="settings"><div class="settings-panel"><h2>⚙ GAME SETTINGS</h2><p>Fine-tune your race experience.</p>
+<div class="setting"><label for="master">Master volume <b id="masterVal">70%</b></label><input id="master" type="range" min="0" max="100" value="70"></div>
+<div class="setting"><label for="sfx">Engine & effects <b id="sfxVal">80%</b></label><input id="sfx" type="range" min="0" max="100" value="80"></div>
+<div class="setting"><label for="music">Music / ambience <b id="musicVal">35%</b></label><input id="music" type="range" min="0" max="100" value="35"></div>
+<div class="setting"><label class="toggle"><input id="shake" type="checkbox" checked> Screen shake on crash / boost</label></div>
+<div class="setting"><label class="toggle"><input id="particles" type="checkbox" checked> Particles and road effects</label></div>
+<div class="setting"><label for="quality">Visual quality</label><select id="quality"><option value="high">High — extra effects</option><option value="medium">Medium — balanced</option><option value="low">Low — smoother performance</option></select></div>
+<div style="display:flex;justify-content:flex-end;gap:9px;margin-top:17px"><button class="btn" id="closeSettings">CLOSE</button></div></div></div>
+<script>
+(()=>{
+const c=document.getElementById('game'),ctx=c.getContext('2d'),$=id=>document.getElementById(id);
+let running=false,paused=false,ended=false,frame=0,score=0,best=Number(localStorage.chaosBest||0),speed=0,nitro=100,damage=0,shake=0,traffic=[],sparks=[],keys={},pointer={active:false,x:500,nitro:false};
+$('best').textContent=String(best).padStart(5,'0');
+const car={x:500,y:425,w:58,h:96,tilt:0};
+let audio=null,masterGain=null,sfxGain=null,musicGain=null,engineOsc=null,engineGain=null,ambOsc=null,ambGain=null;
+const cfg={master:.7,sfx:.8,music:.35,shake:true,particles:true,quality:'high'};
+function initAudio(){if(audio)return;const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;audio=new AC();masterGain=audio.createGain();sfxGain=audio.createGain();musicGain=audio.createGain();masterGain.gain.value=cfg.master;sfxGain.gain.value=cfg.sfx;musicGain.gain.value=cfg.music;sfxGain.connect(masterGain);musicGain.connect(masterGain);masterGain.connect(audio.destination);
+engineOsc=audio.createOscillator();engineOsc.type='sawtooth';engineGain=audio.createGain();engineGain.gain.value=0;engineOsc.connect(engineGain);engineGain.connect(sfxGain);engineOsc.start();
+ambOsc=audio.createOscillator();ambOsc.type='sine';ambOsc.frequency.value=55;ambGain=audio.createGain();ambGain.gain.value=0;ambOsc.connect(ambGain);ambGain.connect(musicGain);ambOsc.start();}
+function tone(freq,dur,wave='sawtooth',vol=.22,into=sfxGain){if(!audio||!into)return;let o=audio.createOscillator(),g=audio.createGain();o.type=wave;o.frequency.setValueAtTime(freq,audio.currentTime);g.gain.setValueAtTime(vol,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+dur);o.connect(g);g.connect(into);o.start();o.stop(audio.currentTime+dur)}
+function noise(dur=.35,vol=.25){if(!audio||!sfxGain)return;let n=Math.floor(audio.sampleRate*dur),b=audio.createBuffer(1,n,audio.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);let s=audio.createBufferSource(),g=audio.createGain();s.buffer=b;g.gain.value=vol;s.connect(g);g.connect(sfxGain);s.start()}
+function updateAudio(){if(!audio)return;let active=running&&!paused&&!ended;engineGain.gain.setTargetAtTime(active?.045:0,audio.currentTime,.12);engineOsc.frequency.setTargetAtTime(65+speed*1.25+(keys[' ']?45:0),audio.currentTime,.08);ambGain.gain.setTargetAtTime(active?.012:0,audio.currentTime,.5)}
+function beepStart(){initAudio();if(audio?.state==='suspended')audio.resume();tone(180,.16,'sawtooth',.2);setTimeout(()=>tone(360,.22,'sawtooth',.15),140)}
+function crashSound(){noise(.55,.5);tone(65,.5,'square',.25)}
+function nitroSound(){tone(520,.13,'sawtooth',.18);setTimeout(()=>tone(780,.18,'sawtooth',.14),70)}
+function roadY(t){return 180+t*380} // perspective road
+function drawRoad(){
+let q=cfg.quality, horizon=165;
+let sky=ctx.createLinearGradient(0,0,0,230);sky.addColorStop(0,'#080d1c');sky.addColorStop(1,'#39202c');ctx.fillStyle=sky;ctx.fillRect(0,0,1000,560);
+ctx.fillStyle='#141522';ctx.fillRect(0,150,1000,410);
+ // distant skyline
+for(let i=0;i<28;i++){let x=i*39-8,h=35+(i*31%75);ctx.fillStyle=i%3?'#111522':'#211726';ctx.fillRect(x,150-h,27,h);if(q!=='low'&&i%2===0){ctx.fillStyle='#ff495455';for(let yy=160-h;yy<150;yy+=15)ctx.fillRect(x+7,yy,3,4)}}
+let curve=Math.sin(frame*.006)*34;
+ctx.fillStyle='#272832';ctx.beginPath();ctx.moveTo(445+curve,165);ctx.lineTo(555+curve,165);ctx.lineTo(920,560);ctx.lineTo(80,560);ctx.closePath();ctx.fill();
+ctx.strokeStyle='#f23c4c';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(445+curve,165);ctx.lineTo(80,560);ctx.moveTo(555+curve,165);ctx.lineTo(920,560);ctx.stroke();
+for(let i=0;i<14;i++){let t=((i/14+frame*.012*speed/7)%1),y=roadY(t),w=2+t*7,x1=500+(curve)*(1-t)-420*t,x2=500+(curve)*(1-t)+420*t;ctx.fillStyle='#e6e6ed';ctx.fillRect(x1-2,y,w,2+t*5);ctx.fillRect(x2+2,y,w,2+t*5)}
+// dashed lane dividers
+for(let lane=1;lane<=2;lane++)for(let i=0;i<12;i++){let t=((i/12+frame*.012*speed/7)%1),y=roadY(t),spread=lane===1?-1:1,x=500+spread*(t*140)+(curve*(1-t));ctx.fillStyle='#d9d7ce';ctx.fillRect(x-2,y,4,5+t*12)}
+// roadside lights
+for(let i=0;i<10;i++){let t=((i/10+frame*.009*speed/7)%1),y=roadY(t),off=440*t+30,xL=500-110*(1-t)-off,xR=500+110*(1-t)+off;ctx.fillStyle='#ff394e';ctx.fillRect(xL,y-35*t,3+5*t,35*t);ctx.fillRect(xR,y-35*t,3+5*t,35*t);if(q!=='low'){ctx.fillStyle='#ff263b22';ctx.beginPath();ctx.arc(xL,y,18*t+2,0,7);ctx.fill();ctx.beginPath();ctx.arc(xR,y,18*t+2,0,7);ctx.fill()}}
+}
+function drawCar(x,y,w,h,color,playerCar=false){ctx.save();ctx.translate(x,y);if(playerCar)ctx.rotate(car.tilt*.035);ctx.fillStyle='#0009';ctx.beginPath();ctx.ellipse(0+h*.06,h*.45,w*.65,h*.12,0,0,7);ctx.fill();
+ctx.fillStyle='#090a10';ctx.fillRect(-w*.53,-h*.28,w*.16,h*.4);ctx.fillRect(w*.37,-h*.28,w*.16,h*.4);ctx.fillRect(-w*.53,h*.12,w*.16,h*.34);ctx.fillRect(w*.37,h*.12,w*.16,h*.34);
+let g=ctx.createLinearGradient(-w/2,0,w/2,0);g.addColorStop(0,'#444');g.addColorStop(.22,color);g.addColorStop(.7,color);g.addColorStop(1,'#292932');ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(-w*.43,h*.43);ctx.lineTo(-w*.5,-h*.25);ctx.quadraticCurveTo(-w*.45,-h*.48,-w*.25,-h*.5);ctx.lineTo(w*.25,-h*.5);ctx.quadraticCurveTo(w*.45,-h*.48,w*.5,-h*.25);ctx.lineTo(w*.43,h*.43);ctx.quadraticCurveTo(0,h*.52,-w*.43,h*.43);ctx.fill();
+ctx.fillStyle='#101a29';ctx.beginPath();ctx.moveTo(-w*.32,-h*.19);ctx.lineTo(-w*.23,-h*.39);ctx.lineTo(w*.23,-h*.39);ctx.lineTo(w*.32,-h*.19);ctx.closePath();ctx.fill();ctx.fillStyle='#ff364b';ctx.fillRect(-w*.36,h*.31,w*.18,h*.06);ctx.fillRect(w*.18,h*.31,w*.18,h*.06);
+if(playerCar){ctx.fillStyle='#ffcf61';ctx.fillRect(-w*.32,-h*.47,w*.16,4);ctx.fillRect(w*.16,-h*.47,w*.16,4);ctx.fillStyle='#fff';ctx.fillRect(-w*.08,-h*.05,w*.16,h*.08)}ctx.restore()}
+function spawnTraffic(){let lane=[-1,0,1][Math.floor(Math.random()*3)];let scale=.35;traffic.push({lane,z:0,color:['#e7a02d','#4389d9','#a45be0','#dedee5'][Math.floor(Math.random()*4)],speed:.8+Math.random()*.35})}
+function trafficPos(t){let z=t.z,scale=.35+z*.65,curve=Math.sin(frame*.006)*34;return{x:500+curve*(1-z)+t.lane*(z*140),y:180+z*365,w:38*scale,h:65*scale,scale}}
+function burst(x,y,count=22){if(!cfg.particles)return;for(let i=0;i<count;i++)sparks.push({x,y,vx:(Math.random()-.5)*9,vy:(Math.random()-.8)*9,life:25+Math.random()*20,size:2+Math.random()*5,color:['#ff3c42','#ffb02e','#fff'][i%3]})}
+function draw(){ctx.save();if(shake&&cfg.shake){ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake)}drawRoad();
+traffic.forEach(t=>{let p=trafficPos(t);drawCar(p.x,p.y,p.w,p.h,t.color)});
+drawCar(car.x,car.y,car.w,car.h,'#e52e3d',true);
+if(keys[' ']&&nitro>0&&running&&!paused&&!ended){ctx.fillStyle='#ff9b32';for(let i=0;i<3;i++){ctx.beginPath();ctx.moveTo(car.x-14+i*14,car.y+47);ctx.lineTo(car.x-8+i*14,car.y+90+Math.random()*20);ctx.lineTo(car.x-2+i*14,car.y+47);ctx.fill()}}
+sparks.forEach(s=>{ctx.globalAlpha=Math.max(0,s.life/40);ctx.fillStyle=s.color;ctx.fillRect(s.x,s.y,s.size,s.size)});ctx.globalAlpha=1;ctx.restore();
+$('score').textContent=String(Math.floor(score)).padStart(5,'0');$('speed').textContent=Math.floor(speed*42);$('nitroText').textContent=Math.floor(nitro)+'%';$('damage').textContent=Math.floor(damage)+'%'}
+function endRun(){ended=true;running=false;crashSound();burst(car.x,car.y,40);$('endTitle').textContent=damage>=100?'TOTAL WRECK!':'CRASHED!';$('endText').textContent='Score: '+Math.floor(score)+' · Best: '+best+' · Tap race again to beat your record.';$('endOverlay').classList.remove('hidden')}
+function start(){initAudio();if(audio?.state==='suspended')audio.resume();beepStart();running=true;paused=false;ended=false;$('startOverlay').classList.add('hidden');$('endOverlay').classList.add('hidden');$('pauseBtn').textContent='Ⅱ PAUSE';}
+function reset(){score=0;speed=0;nitro=100;damage=0;frame=0;traffic=[];sparks=[];car.x=500;car.tilt=0;shake=0;start()}
+function update(){if(running&&!paused&&!ended){frame++;let boost=(keys[' ']||pointer.nitro)&&nitro>0;if(boost){speed=Math.min(13,speed+.13);nitro=Math.max(0,nitro-.42);if(frame%18===0)nitroSound()}else{speed=Math.max(6,speed-.035);nitro=Math.min(100,nitro+.08)}
+let steer=(keys.ArrowLeft||keys.a?-1:0)+(keys.ArrowRight||keys.d?1:0);if(pointer.active){steer+=(pointer.x-car.x)*.018;steer=Math.max(-1,Math.min(1,steer))}
+car.x+=steer*(5+speed*.34);car.x=Math.max(110,Math.min(890,car.x));car.tilt=steer;
+if(frame%Math.max(24,Math.floor(68-speed*2))===0)spawnTraffic();
+traffic.forEach(t=>t.z+=(.0045+speed*.00075)*t.speed);traffic=traffic.filter(t=>t.z<1.15);
+for(let t of traffic){let p=trafficPos(t);if(t.z>.82&&t.z<1.04&&Math.abs(p.x-car.x)<(p.w+car.w)*.38){t.z=1.2;damage=Math.min(100,damage+34);shake=14;burst(car.x,car.y-20,30);crashSound();if(damage>=100){endRun();break}}}
+score+=speed*.08;sparks.forEach(s=>{s.x+=s.vx;s.y+=s.vy;s.vy+=.12;s.life--});sparks=sparks.filter(s=>s.life>0);shake*=.86;if(frame%120===0){best=Math.max(best,Math.floor(score));localStorage.chaosBest=best;$('best').textContent=String(best).padStart(5,'0')}}updateAudio()}
+function tick(){update();draw();requestAnimationFrame(tick)}
+document.addEventListener('keydown',e=>{keys[e.key]=true;if(['ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.key.toLowerCase()==='p'&&running)togglePause()});document.addEventListener('keyup',e=>keys[e.key]=false);
+function pointerMove(e){let r=c.getBoundingClientRect();pointer.x=(e.clientX-r.left)*1000/r.width}
+c.addEventListener('pointerdown',e=>{pointer.active=true;pointerMove(e);pointer.nitro=e.clientX>c.getBoundingClientRect().left+c.getBoundingClientRect().width*.72;c.setPointerCapture(e.pointerId)});c.addEventListener('pointermove',e=>{if(pointer.active)pointerMove(e)});c.addEventListener('pointerup',()=>{pointer.active=false;pointer.nitro=false});c.addEventListener('pointercancel',()=>{pointer.active=false;pointer.nitro=false});
+function togglePause(){if(!running)return;paused=!paused;$('pauseBtn').textContent=paused?'▶ RESUME':'Ⅱ PAUSE';updateAudio()}
+$('startBtn').onclick=start;$('againBtn').onclick=reset;$('restartBtn').onclick=reset;$('pauseBtn').onclick=togglePause;
+$('openSettings').onclick=()=>$('settings').classList.add('open');$('closeSettings').onclick=()=>$('settings').classList.remove('open');$('settings').addEventListener('click',e=>{if(e.target===$('settings'))$('settings').classList.remove('open')});
+function range(id,key,out){$(id).addEventListener('input',()=>{cfg[key]=Number($(id).value)/100;$(out).textContent=$(id).value+'%';if(audio){if(key==='master')masterGain.gain.value=cfg.master;if(key==='sfx')sfxGain.gain.value=cfg.sfx;if(key==='music')musicGain.gain.value=cfg.music}})}
+range('master','master','masterVal');range('sfx','sfx','sfxVal');range('music','music','musicVal');
+$('shake').onchange=()=>cfg.shake=$('shake').checked;$('particles').onchange=()=>cfg.particles=$('particles').checked;$('quality').onchange=()=>$('quality').value&&(cfg.quality=$('quality').value);
+$('soundToggle').onclick=()=>{cfg.master=cfg.master?0:.7;$('master').value=cfg.master*100;$('masterVal').textContent=Math.round(cfg.master*100)+'%';if(masterGain)masterGain.gain.value=cfg.master;$('soundToggle').textContent=cfg.master?'🔊 SOUND ON':'🔇 SOUND OFF';if(cfg.master){initAudio();audio?.resume();tone(420,.1)}};
+draw();tick();
+
+// Platform navigation: game screens stay inside this one website.
+const homeScreen=document.getElementById('homeScreen'),gameScreen=document.getElementById('gameScreen'),backHome=document.getElementById('backHome');
+function openGame(id){if(id!=='night-run'){alert('This game is coming soon. Night Run is playable now!');return;}homeScreen.classList.add('hidden');gameScreen.classList.add('active');backHome.classList.add('show');window.scrollTo(0,0);}
+function goHome(){gameScreen.classList.remove('active');homeScreen.classList.remove('hidden');backHome.classList.remove('show');if(running){paused=true;document.getElementById('pauseBtn').textContent='▶ RESUME';updateAudio();}window.scrollTo(0,0);}
+document.getElementById('featuredPlay').addEventListener('click',()=>openGame('night-run'));
+document.getElementById('backHome').addEventListener('click',goHome);
+document.getElementById('browseGames').addEventListener('click',()=>document.getElementById('categoryRow').scrollIntoView({behavior:'smooth'}));
+document.querySelectorAll('.game-card').forEach(card=>card.addEventListener('click',()=>openGame(card.dataset.play||'not-ready')));
+document.querySelectorAll('.category-chip').forEach(chip=>chip.addEventListener('click',()=>{document.querySelectorAll('.category-chip').forEach(c=>c.classList.remove('active'));chip.classList.add('active');let f=chip.dataset.filter;document.querySelectorAll('.game-card').forEach(card=>card.style.display=(f==='all'||card.dataset.category===f)?'flex':'none');}));
+})();
+</script></body></html>
