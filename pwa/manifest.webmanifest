@@ -1,13 +1,16 @@
 {
   "id": "./",
-  "name": "CHAOS X — Enter the Chaos",
+  "name": "CHAOS X \u2014 Enter the Chaos",
   "short_name": "CHAOS X",
   "description": "Race, fight, and survive in the CHAOS X arcade.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "display_override": ["standalone", "fullscreen"],
-  "orientation": "any",
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
+  "orientation": "landscape",
   "background_color": "#090b10",
   "theme_color": "#090b10",
   "icons": [

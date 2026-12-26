@@ -246,7 +246,15 @@
       font-size: 11px; font-weight: 900; cursor: pointer;
       -webkit-tap-highlight-color: transparent;
     }
-    .rotate-hint { left: 50%; transform: translateX(-50%); white-space: nowrap; }
+    .rotate-hint {
+      inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 10px; padding: 24px; text-align: center; border: 0; border-radius: 0;
+      background: rgba(5,7,11,.94); font-size: 14px;
+    }
+    .rotate-hint img { border-radius: 22px; box-shadow: 0 0 34px rgba(212,255,53,.35); }
+    .rotate-hint b { font-size: 22px; letter-spacing: .14em; color: var(--lime); }
+    .rotate-phone { font-size: 44px; animation: rotate-phone 1.6s ease-in-out infinite; }
+    @keyframes rotate-phone { 0%, 25% { transform: rotate(0); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
     .tilt-chip { left: 10px; top: 52px; }
     .tilt-chip[aria-pressed="true"] { border-color: var(--lime); color: var(--lime); }
     .rotate-hint[hidden], .tilt-chip[hidden] { display: none; }
@@ -687,7 +695,7 @@
         <canvas id="game-canvas" width="960" height="540" aria-label="Game canvas"></canvas>
         <canvas id="game-canvas-3d" width="960" height="540" aria-label="3D racing game canvas"></canvas>
         <div class="combo-popup" id="combo-popup" hidden aria-live="polite"></div>
-        <button class="rotate-hint" id="rotate-hint" type="button" hidden>🔄 Rotate for bigger screen ✕</button>
+        <div class="rotate-hint" id="rotate-hint" hidden><img src="icons/icon-192.png" alt="CHAOS X logo" width="96" height="96"><span class="rotate-phone">📱</span><b>ROTATE YOUR PHONE</b><span>CHAOS X plays in landscape 🎮</span><button class="small-button" id="rotate-home" type="button">⌂ HOME</button></div>
         <button class="tilt-chip steer-chip" id="steer-mode-chip" type="button" aria-label="Switch steering mode" hidden>🎮 BUTTONS</button>
         <div class="steer-wheel" id="steer-wheel" role="slider" aria-label="Steering wheel" aria-valuemin="-120" aria-valuemax="120" aria-valuenow="0" hidden><div class="steer-wheel-rotor" id="steer-wheel-rotor"><div class="steer-wheel-hub">CX</div></div></div>
         <div class="arena-joystick" id="arena-joystick" hidden aria-hidden="true"><div class="arena-joystick-knob" id="arena-joystick-knob"></div></div>
@@ -1273,7 +1281,7 @@
       }
       function updateRotateHint() {
         const portrait = window.innerHeight > window.innerWidth;
-        rotateHint.hidden = !(isTouchDevice && panel.classList.contains("active") && portrait && !mobileState.rotateDismissed);
+        rotateHint.hidden = !(isTouchDevice && panel.classList.contains("active") && portrait);
         steerChip.hidden = !(isTouchDevice && panel.classList.contains("active") && steerModesApplicable.includes(currentMode));
         updateSteerChip();
       }
@@ -1291,19 +1299,29 @@
           }
         } catch (error) { mobileState.wakeLock = null; }
       }
+      function lockLandscape() {
+        const orientation = screen.orientation;
+        if (orientation && typeof orientation.lock === "function") {
+          orientation.lock("landscape").catch(() => { /* iOS / unsupported: rotate overlay covers it */ });
+        }
+      }
       function enterMobileImmersive() {
         if (!isTouchDevice) return;
-        const lockLandscape = () => {
-          const orientation = screen.orientation;
-          if (orientation && typeof orientation.lock === "function") {
-            orientation.lock("landscape").catch(() => { /* iOS / unsupported: rotate hint covers it */ });
-          }
-        };
-        if (panel.requestFullscreen && !document.fullscreenElement) {
+        // Directly go fullscreen + landscape the moment a game opens/starts.
+        if (document.fullscreenElement) { lockLandscape(); return; }
+        const target = panel.requestFullscreen ? panel : document.documentElement;
+        if (target && target.requestFullscreen) {
           try {
-            panel.requestFullscreen({ navigationUI: "hide" })
-              .then(() => { mobileState.fullscreenEntered = true; lockLandscape(); })
-              .catch(() => lockLandscape());
+            target.requestFullscreen({ navigationUI: "hide" })
+              .then(() => { mobileState.fullscreenEntered = true; lockLandscape(); window.setTimeout(lockLandscape, 350); })
+              .catch(() => {
+                const root = document.documentElement;
+                if (target !== root && root.requestFullscreen) {
+                  root.requestFullscreen({ navigationUI: "hide" })
+                    .then(() => { mobileState.fullscreenEntered = true; lockLandscape(); })
+                    .catch(() => lockLandscape());
+                } else lockLandscape();
+              });
           } catch (error) { lockLandscape(); }
         } else lockLandscape();
       }
@@ -2836,7 +2854,8 @@
           nativeBridge.setGameActive(active);
           return;
         }
-        if (!active) exitMobileImmersive();
+        if (active) enterMobileImmersive();
+        else exitMobileImmersive();
         updateRotateHint();
       }
       function start(mode, begin = false) {
@@ -5418,9 +5437,14 @@
         const choices = Object.keys(modes).filter(mode => mode !== "duo" && mode !== "online");
         start(choices[Math.floor(Math.random() * choices.length)]);
       });
-      rotateHint.addEventListener("click", () => {
-        mobileState.rotateDismissed = true;
-        updateRotateHint();
+      rotateHint.addEventListener("click", () => { enterMobileImmersive(); updateRotateHint(); });
+      document.querySelector("#rotate-home").addEventListener("click", event => {
+        event.stopPropagation();
+        document.querySelector("#home-button").click();
+      });
+      document.addEventListener("fullscreenchange", () => {
+        if (document.fullscreenElement && panel.classList.contains("active")) lockLandscape();
+        window.setTimeout(() => { fitCanvas(); updateRotateHint(); }, 80);
       });
       steerChip.addEventListener("click", () => { setSteerMode(nextSteerMode(settings.steerMode)); });
       bikeTrickButton.addEventListener("pointerdown", event => {
