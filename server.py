@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import json
 import logging
 import math
@@ -69,6 +70,23 @@ PWA_ASSETS = {
     "/README.md": (ROOT / "README.md", "text/markdown; charset=utf-8"),
     "/chaos-x-multiplayer/README.md": (ROOT / "README.md", "text/markdown; charset=utf-8"),
 }
+# Logo PNGs are stored base64-encoded (.b64 text files) and decoded on serve,
+# so the repository stays text-only while browsers receive real PNG icons.
+B64_ASSETS = {
+    "/icons/icon-192.png": (ROOT / "pwa" / "icons" / "icon-192.b64", "image/png"),
+    "/icons/icon-512.png": (ROOT / "pwa" / "icons" / "icon-512.b64", "image/png"),
+    "/icons/og-logo.jpg": (ROOT / "pwa" / "icons" / "og-logo.b64", "image/jpeg"),
+}
+_B64_CACHE = {}
+
+
+def b64_asset_bytes(resource):
+    if resource not in _B64_CACHE:
+        asset_path, _ = B64_ASSETS[resource]
+        _B64_CACHE[resource] = base64.b64decode(asset_path.read_bytes())
+    return _B64_CACHE[resource]
+
+
 ROOM_LIMIT = 2
 MESSAGE_LIMIT = 8192
 ROOMS = {}
@@ -116,6 +134,11 @@ def process_request(path, headers):
     if resource == "/health":
         body = json.dumps({"status": "ok", "rooms": len(ROOMS)}).encode("utf-8")
         return response(HTTPStatus.OK, "application/json; charset=utf-8", body)
+    if resource in B64_ASSETS:
+        asset_path, content_type = B64_ASSETS[resource]
+        if not asset_path.is_file():
+            return response(HTTPStatus.NOT_FOUND, "text/plain; charset=utf-8", b"Not found.\n")
+        return response(HTTPStatus.OK, content_type, b64_asset_bytes(resource))
     if resource in PWA_ASSETS:
         asset_path, content_type = PWA_ASSETS[resource]
         if not asset_path.is_file():
